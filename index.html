@@ -1711,7 +1711,7 @@ window.addEventListener("storage",e=>{
 const APP_WRITE_PASSWORD = "rm123"; // must match ROLES.MAINTENANCE on the API
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.81";
+const APP_VERSION = "9.82";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -4949,6 +4949,7 @@ function enterApp(){
 function logout(){
   if(hasUnsentTickets()&&!confirm("A ticket has not finished submitting. Sign out anyway and lose it?"))return;
   SUBMIT_JOBS={};                         // they chose to leave; do not ask a second time on the reload
+  try{stkFlush(true)}catch(e){}            // an inventory update summary still waiting goes now
   SESSION=null;REAL_SESSION=null;clearSession();stopPoll();
   // Drop the ticket hash first, or the reload would re-enter the ticket as a guest.
   try{history.replaceState(null,"",appBaseUrl())}catch(e){}
@@ -6009,6 +6010,7 @@ function modal(html){
   activeModal=o;
 }
 function closeModal(){
+  try{if(typeof stkOnClose==="function")stkOnClose()}catch(e){}   // leaving Inventory sends the technician's update summary
   setTimeout(releaseClosedIfIdle,0);      // whatever was reading the closed archive has gone
   setTimeout(flushWhenNoModal,0);         // anything that was waiting for the sheet to go
   DECK={sid:null,ids:[],i:0};
@@ -9490,6 +9492,37 @@ function stockNotify(itemIds,ctx){
   }catch(e){console.warn("[stock]",e)}
 }
 
+/* ---- the update summary ----
+   When a technician restocks, recounts, adds, edits or removes something in
+   their van or a storeroom, Overwatch gets ONE email listing what they did —
+   not one per tap. The changes are collected while they work and sent when
+   they close Inventory, or two minutes after their last change, or when the
+   phone goes to the home screen. The server checks every change against the
+   master before it puts it in the email. Use on a job is not in it: that is on
+   the ticket, and in the low/out emails. */
+let STK_SESSION=null, STK_ACTIVE=false;
+const STK_SUMMARY_IDLE_MS=2*60*1000;
+function stkRecord(ch){
+  if(!SESSION||SESSION.role!=="tech")return;
+  if(!STK_SESSION)STK_SESSION={changes:[],techId:SESSION.refId,name:SESSION.name,timer:null};
+  STK_SESSION.changes.push(ch);
+  clearTimeout(STK_SESSION.timer);
+  STK_SESSION.timer=setTimeout(()=>stkFlush(false),STK_SUMMARY_IDLE_MS);
+}
+function stkFlush(leaving){
+  const s=STK_SESSION; if(!s||!s.changes.length)return;
+  STK_SESSION=null; clearTimeout(s.timer);
+  try{
+    fetch(STOCK_URL,{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({secret:NOTIFY_SECRET,summary:true,techId:s.techId,actorName:s.name,changes:s.changes.slice(0,100)})})
+      .then(r=>r.json().catch(()=>({}))).then(r=>console.log("[stock] summary →",r)).catch(e=>console.warn("[stock] summary not sent:",e.message));
+  }catch(e){console.warn("[stock] summary",e)}
+}
+/* closeModal() calls this: leaving Inventory sends what was done there. */
+function stkOnClose(){if(STK_ACTIVE){STK_ACTIVE=false;stkFlush(false)}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stkFlush(true)});
+window.addEventListener("pagehide",()=>stkFlush(true));
+
 /* ---- keeping the record small ----
    An item used a few times a day collects hundreds of moves a year, and the
    master is downloaded by every phone every 20 seconds. Moves older than 120
@@ -9521,6 +9554,7 @@ function openStock(loc){
 }
 function stkSetLoc(loc){STK.loc=loc;STK.q="";drawInventory()}
 function drawInventory(){
+  STK_ACTIVE=true;
   const locs=myStockLocs(), isAdmin=SESSION.role==="admin";
   const tab=(loc)=>{
     const its=itemsAt(loc), bad=its.filter(it=>stockState(it)!=="ok").length;
@@ -9576,6 +9610,7 @@ function stockListHtml(loc,list){
 
 /* ---- one item ---- */
 function openStockItem(id){
+  STK_ACTIVE=true;
   const it=stockItems()[id]; if(!it){toast("That item is gone","err");drawInventory();return}
   const n=stockCount(it), st=stockState(it), p=stockPack(it), loc=it.loc;
   const moves=stockMoves(it).slice(0,25);
@@ -9610,6 +9645,7 @@ function openStockItem(id){
 /* Restock adds; a count says what is actually there and records the
    difference. Pack items are entered as packs + loose pieces. */
 function openStockAdjust(id,kind){
+  STK_ACTIVE=true;
   const it=stockItems()[id]; if(!it)return;
   const p=stockPack(it), n=Math.max(0,stockCount(it));
   const isCount=kind==="count";
@@ -9647,6 +9683,7 @@ async function saveStockAdjust(id,kind){
   try{
     await stockWrite({[`items/${id}/moves/${mid}`]:{d,at:now(),by:SESSION.name,why:kind,...(note?{n:note}:{})},
       [`items/${id}/updatedAt`]:now()});
+    stkRecord({kind,item:id,mid});
     toast(kind==="count"?`Count saved · ${val}`:`Added ${val} · now ${cur+d}`);
     if(d<0)stockNotify([id],{why:"count"});
     else stockNotify([id],{why:"restock"});         // lets the server re-arm the alert once it is back above the line
@@ -9657,6 +9694,7 @@ async function saveStockAdjust(id,kind){
 /* ---- add / edit an item ---- */
 let STK_EDIT_PHOTO=null;     // {file,localUrl,url,uploading} while the sheet is open
 function openStockItemEdit(id,loc){
+  STK_ACTIVE=true;
   const it=id?stockItems()[id]:null;
   loc=it?it.loc:loc;
   if(!canEditStockItems(loc)){toast("Only Overwatch can add or change items here","err");return}
@@ -9732,11 +9770,18 @@ async function saveStockItem(id,loc){
   const t=now(), rel={};
   try{
     if(id){
+      const was=stockItems()[id]||{}, what=[];
+      if(was.name!==name)what.push(`name “${was.name||""}” → “${name}”`);
+      if(stockPack(was)!==pack)what.push(`pack ${stockPack(was)} → ${pack}`);
+      if((Number(was.price)||0)!==price||(was.per||"each")!==per)what.push(`price ${stockPriceText(was)||"none"} → ${stockPriceText({price,per,pack})||"none"}`);
+      if(stockWarn(was)!==warn)what.push(`warn at ${stockWarn(was)} → ${warn}`);
+      if((was.photo||null)!==photo)what.push(photo?"new photo":"photo removed");
       /* Field by field, so the moves on the item are never touched. */
       Object.assign(rel,{[`items/${id}/name`]:name,[`items/${id}/pack`]:pack,[`items/${id}/price`]:price,
         [`items/${id}/per`]:per,[`items/${id}/warn`]:warn,[`items/${id}/photo`]:photo,
         [`items/${id}/updatedAt`]:t,[`items/${id}/updatedBy`]:SESSION.name});
       await stockWrite(rel);
+      if(what.length)stkRecord({kind:"edit",item:id,what});
       toast("Saved"); stockNotify([id],{why:"edit"}); openStockItem(id);
     }else{
       const start=readPiecesInputs(pack,"seStartPacks","seStartLoose");
@@ -9744,6 +9789,7 @@ async function saveStockItem(id,loc){
       rel[`items/${nid}`]={id:nid,loc,name,pack,price,per,warn,photo,qty:0,at:t,by:SESSION.name,updatedAt:t,
         moves:{[mid]:{d:start,at:t,by:SESSION.name,why:"new"}}};
       await stockWrite(rel);
+      stkRecord({kind:"new",item:nid,mid});
       toast(`Added ${name}`); STK.loc=loc; openStock(loc);
     }
   }catch(e){toast(e.message||"Could not save","err");if(btn){btn.disabled=false;btn.textContent=id?"Save":"＋ Add item"}}
@@ -9751,7 +9797,9 @@ async function saveStockItem(id,loc){
 async function deleteStockItem(id){
   const it=stockItems()[id]; if(!it)return;
   if(!confirm(`Remove ${it.name} from ${stockLocName(it.loc)}? Tickets it was used on keep their record.`))return;
-  try{await stockWrite({[`items/${id}`]:null});toast("Removed");openStock(it.loc)}
+  try{await stockWrite({[`items/${id}`]:null});
+    stkRecord({kind:"remove",item:id,name:it.name,loc:it.loc,left:Math.max(0,stockCount(it))});
+    toast("Removed");openStock(it.loc)}
   catch(e){toast(e.message||"Could not remove","err")}
 }
 
@@ -9771,9 +9819,12 @@ function stockSetupHtml(){
   return `<div class="section-label" style="margin-top:4px">Storerooms<span class="ln"></span></div>
     ${rooms||`<div class="rp-empty">No storerooms yet.</div>`}
     <div class="stk-add-room"><input class="input" id="srNew" placeholder="New storeroom name, e.g. Dallas shop"><button class="btn btn-primary" onclick="addStoreroom()">＋ Add</button></div>
-    <div class="section-label" style="margin-top:22px">Low and out-of-stock emails<span class="ln"></span></div>
+    <div class="section-label" style="margin-top:22px">Emails<span class="ln"></span></div>
     <p class="set-hint">When a technician finishes a job and something drops to its warn level, one email goes out; when it runs out, another. The technician gets it too. It goes out again only after the item has been restocked.</p>
-    <div class="field"><label class="label">Send them to</label>
+    <label class="cat-chk" style="margin:4px 0 12px"><input type="checkbox" id="stSum" ${s.summary===false?"":"checked"}>
+      <span>Also email a <b>summary when a technician updates</b> their van or a storeroom<br>
+      <span style="font-weight:400;color:var(--ink-dim);font-size:12px">One email per visit to Inventory — what they restocked, recounted, added or removed, and what is now low — sent when they close it.</span></span></label>
+    <div class="field"><label class="label">Send alerts and summaries to</label>
       <input class="input" id="stTo" value="${escA(to)}" placeholder="${escA(ow.join(", ")||"you@dossaniparadise.com")}">
       <span class="stk-hint">Comma-separated. Left empty, they go to Overwatch${ow.length?" ("+esc(ow.join(", "))+")":""}.</span></div>
     <div class="stk-acts"><button class="btn btn-primary" onclick="saveStockSettings()">Save</button>
@@ -9805,7 +9856,8 @@ async function saveStockSettings(){
   const list=[...new Set(raw.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
   const bad=list.filter(e=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
   if(bad.length){toast("Not an email address: "+bad.join(", "),"err");return}
-  try{await stockWrite({"settings/to":list,"settings/updatedAt":now(),"settings/updatedBy":SESSION.name});toast("Saved")}
+  const sum=!!($("stSum")&&$("stSum").checked);
+  try{await stockWrite({"settings/to":list,"settings/summary":sum,"settings/updatedAt":now(),"settings/updatedBy":SESSION.name});toast("Saved")}
   catch(e){toast(e.message||"Could not save","err")}
 }
 /* Proves the whole path — this app, the Vercel function, Postmark — in one
