@@ -824,6 +824,8 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .set-tab.on{background:var(--amber-fill);color:#fff}
 .set-hint{color:var(--ink-dim);font-size:13px;margin-top:0}
 .cron-run{margin-top:10px;padding:8px 11px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line);font-size:12.5px;color:var(--ink-mid);line-height:1.45}
+.sched-row{display:flex;gap:10px;margin-top:10px;max-width:420px}
+.sched-row .field{flex:1;min-width:0}
 .cron-run.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-fg)}
 /* ---- inventory ---- */
 .stk-tabs{margin-bottom:14px}
@@ -1713,7 +1715,7 @@ window.addEventListener("storage",e=>{
 const APP_WRITE_PASSWORD = "rm123"; // must match ROLES.MAINTENANCE on the API
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.83";
+const APP_VERSION = "9.84";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -3109,13 +3111,14 @@ function tcTechs(){
 function tcReadForm(){
   const to={};
   tcTechs().forEach(([id])=>{const el=$("tc_to_"+id); const list=el?tcEmails(el.value):[]; if(list.length)to[id]=list});
-  return {on:!!($("tcOn")&&$("tcOn").checked),to};
+  return {on:!!($("tcOn")&&$("tcOn").checked),to,
+    day:($("tcDay")&&$("tcDay").value)||"monday",time:normTime($("tcTime")&&$("tcTime").value)};
 }
 /** What is saved, limited to technicians who still exist so the two compare. */
 function tcSaved(){
   const c=NOTIFY_PREFS.completion||{on:false,to:{}}, to={};
   tcTechs().forEach(([id])=>{const l=(c.to||{})[id]; if(l&&l.length)to[id]=l.slice()});
-  return {on:!!c.on,to};
+  return {on:!!c.on,to,day:WEEK_DAYS.includes(c.day)?c.day:"monday",time:normTime(c.time)};
 }
 function tcSection(np){
   const c=np.completion||{on:false,to:{}};
@@ -3138,11 +3141,16 @@ function tcSection(np){
       </div>`).join("");
   return `
       <div class="section-label" style="margin-top:24px">Technician completion report<span class="ln"></span></div>
-      <p class="set-hint">One email per technician, every Monday morning: each job they finished in the week just ended (Sunday to Saturday), day by day, with the store and the category. Tapping a job opens the full ticket \u2014 no FixMi login needed. Type who should read each technician\u2019s report; a technician with nobody listed is not sent. While Test mode is on, the real sends go to your test addresses instead.</p>
+      <p class="set-hint">One email per technician, once a week: each job they finished in the week just ended (Sunday to Saturday), day by day, with the store and the category. Tapping a job opens the full ticket \u2014 no FixMi login needed. Type who should read each technician\u2019s report; a technician with nobody listed is not sent. While Test mode is on, the real sends go to your test addresses instead.</p>
       ${techs.length?`<div class="tc-list">${rows}</div>`
         :`<div class="rp-empty" style="padding:14px">No technicians in FindMi yet.</div>`}
       <label class="cat-chk" style="margin-top:14px"><input type="checkbox" id="tcOn"${c.on?" checked":""} onchange="sendSettingsHint()">
-        <span><b>Send it automatically every Monday morning</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Between 4 and 5am Central in winter, 5 and 6am in summer.${stt.lastSentAt?" Last sent "+esc(new Date(stt.lastSentAt).toLocaleString())+".":""} Nothing goes out on its own while this is unticked.</span></span></label>
+        <span><b>Send it automatically every week</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">${stt.lastSentAt?"Last sent "+esc(new Date(stt.lastSentAt).toLocaleString())+". ":""}Nothing goes out on its own while this is unticked.</span></span></label>
+      <div class="sched-row">
+        <div class="field"><label class="label">Day</label><select class="input" id="tcDay" onchange="sendSettingsHint()">${dayOptions(WEEK_DAYS.includes(c.day)?c.day:"monday")}</select></div>
+        <div class="field"><label class="label">Time (Central)</label><select class="input" id="tcTime" onchange="sendSettingsHint()">${timeOptions(c.time)}</select></div>
+      </div>
+      <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">Goes out within 15 minutes of this time, and follows daylight saving. Always covers the last full Sunday–Saturday week.</div>
       ${cronRunHtml("completion")}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn btn-primary btn-sm" id="tcNow" onclick="tcRunNow()">Send them all now</button>
@@ -3336,11 +3344,11 @@ const NOTIFY_DEFAULTS={
   pri:{},
   /* One named person's own settings, beating their role's. Keyed by email. */
   people:{},
-  weekly:{on:false, day:"monday", kinds:["gm","dm","do","vp","ow","tech"]},
+  weekly:{on:false, day:"monday", time:"04:00", kinds:["gm","dm","do","vp","ow","tech"]},
   /* The Sunday-night technician completion report: one email per technician,
      each to its own typed list. Keyed by technician id, never by an address —
      the database refuses a key with a dot in it. */
-  completion:{on:false, to:{}},
+  completion:{on:false, to:{}, day:"monday", time:"04:00"},
   /* Nudges for tickets that are waiting on the store, not on a technician.
      The headset one is here because it is the case that prompted this; every
      field on it is editable and more can be added. */
@@ -3364,6 +3372,13 @@ const SUMMARY_KINDS=[
   {key:"tech",label:"Repair technicians",note:"the tickets dispatched to them by name, grouped by store"},
 ];
 const WEEK_DAYS=["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
+/* The scheduled emails go out at a day and time chosen here, in Central time.
+   The server checks every 15 minutes, so a time is offered in quarter hours. */
+function normTime(t,dflt){const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return dflt||"04:00";
+  const h=Math.min(23,Number(m[1])),mi=Math.floor(Math.min(59,Number(m[2]))/15)*15;return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0")}
+function timeLabel(t){const [h,m]=normTime(t).split(":").map(Number);return `${((h+11)%12)+1}:${String(m).padStart(2,"0")}${h<12?"am":"pm"}`}
+function timeOptions(sel){const cur=normTime(sel);let o="";for(let h=0;h<24;h++)for(let m=0;m<60;m+=15){const v=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");o+=`<option value="${v}"${v===cur?" selected":""}>${timeLabel(v)}</option>`}return o}
+function dayOptions(sel){return WEEK_DAYS.map(d=>`<option value="${d}"${sel===d?" selected":""}>${d[0].toUpperCase()+d.slice(1)}</option>`).join("")}
 /** Which priorities this role/event pair is set to receive. */
 function priOf(np,role,ev){
   const v=((np.pri||{})[role]||{})[ev];
@@ -3416,12 +3431,14 @@ function loadNotifyPrefs(){
       out.weekly={
         on:!!st.weekly.on,
         day:WEEK_DAYS.includes(st.weekly.day)?st.weekly.day:"monday",
+        time:normTime(st.weekly.time),
         kinds:Array.isArray(st.weekly.kinds)?st.weekly.kinds.filter(k=>SUMMARY_KINDS.some(x=>x.key===k)):SUMMARY_KINDS.map(k=>k.key),
         lastSentYmd:st.weekly.lastSentYmd||"", lastSentAt:st.weekly.lastSentAt||0,
       };
     }
     if(st.completion&&typeof st.completion==="object"){
-      out.completion={on:!!st.completion.on,to:{}};
+      out.completion={on:!!st.completion.on,to:{},
+        day:WEEK_DAYS.includes(st.completion.day)?st.completion.day:"monday",time:normTime(st.completion.time)};
       const to=st.completion.to;
       if(to&&typeof to==="object")Object.entries(to).forEach(([tid,v])=>{
         const list=tcEmails(Array.isArray(v)?v.join(","):(v&&typeof v==="object"?Object.values(v).join(","):v));
@@ -13053,14 +13070,13 @@ async function saveVendorAccess(){
    than a day old — even on days nothing is due, it says why it skipped. */
 function cronRunHtml(name){
   const r=(((MASTER.admins||{}).cronRuns)||{})[name];
-  const every=name==="weekly"?1:7;               // days between runs
-  if(!r||!r.at)return `<div class="cron-run warn">⚠ <b>No automatic run has reached FixMi yet.</b> If the latest server files are deployed, the first one lands ${name==="weekly"?"tomorrow between 4 and 5am Central":"next Monday between 4 and 5am Central"}. If it still says this after that, the scheduler on Vercel is not running.</div>`;
+  if(!r||!r.at)return `<div class="cron-run warn">⚠ <b>No automatic run has reached FixMi yet.</b> The server checks every 15 minutes once the latest files are deployed, so this should change within the hour. If it does not, the scheduler on Vercel is not running.</div>`;
   const age=(Date.now()-r.at)/86400000;
-  const late=age>every+1;
+  const late=age>3/24;                            // checks every 15 min, notes a quiet check at least hourly
   const what=r.result==="error"?`<b style="color:var(--red)">failed</b>: ${esc(r.reason||"")}`
     :r.result==="ran"?`<b>ran</b>${r.sent?` — ${r.sent} email${r.sent===1?"":"s"} sent`:""}${r.reason?` — ${esc(r.reason)}`:""}`
     :`<b>checked</b>, nothing due: ${esc(r.reason||"")}`;
-  return `<div class="cron-run${late||r.result==="error"?" warn":""}">${late?"⚠ ":""}Last automatic run: ${esc(new Date(r.at).toLocaleString())} (${esc(r.via||"")}) — ${what}${late?` <b>That is ${Math.floor(age)} days ago: the scheduler has stopped.</b>`:""}</div>`;
+  return `<div class="cron-run${late||r.result==="error"?" warn":""}">${late?"⚠ ":""}Last automatic run: ${esc(new Date(r.at).toLocaleString())} (${esc(r.via||"")}) — ${what}${late?` <b>That is ${age>=1?Math.floor(age)+" day"+(Math.floor(age)===1?"":"s"):Math.round(age*24)+" hours"} ago: the scheduler has stopped.</b>`:""}</div>`;
 }
 function openSettings(){
   const adminEmails=[...new Set([...ADMIN_EMAILS,...Object.values(MASTER.admins||{}).map(a=>(a.email||"").toLowerCase()).filter(Boolean)])];
@@ -13175,10 +13191,11 @@ On Thu, Sep 25, 2026 at 9:14 AM FixMi <maintenance@dossaniparadise.com> wrote:
       <div id="wkOneOut"></div>
       <label class="cat-chk" style="margin-top:14px"><input type="checkbox" id="wkOn"${np.weekly.on?" checked":""}>
         <span><b>Send them automatically every week</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Leave this off until the previews look right. Nothing goes out on its own while it is unticked.</span></span></label>
-      <div class="field" style="margin-top:10px;max-width:260px"><label class="label">Day</label>
-        <select class="input" id="wkDay">${WEEK_DAYS.map(d=>`<option value="${d}"${np.weekly.day===d?" selected":""}>${d[0].toUpperCase()+d.slice(1)}</option>`).join("")}</select>
-        <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">Sent between 4 and 5am Central (5–6am in summer).${np.weekly.lastSentAt?" Last sent "+esc(new Date(np.weekly.lastSentAt).toLocaleString()) +".":""}</div>
+      <div class="sched-row">
+        <div class="field"><label class="label">Day</label><select class="input" id="wkDay">${dayOptions(np.weekly.day)}</select></div>
+        <div class="field"><label class="label">Time (Central)</label><select class="input" id="wkTime">${timeOptions(np.weekly.time)}</select></div>
       </div>
+      <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">Goes out within 15 minutes of this time, and follows daylight saving.${np.weekly.lastSentAt?" Last sent "+esc(new Date(np.weekly.lastSentAt).toLocaleString()) +".":""}</div>
       ${cronRunHtml("weekly")}
       <button type="button" class="btn btn-ghost btn-sm" id="wkNow" onclick="summaryRunNow()" style="margin-top:12px">Send this week\u2019s summaries now</button>
       <div id="wkNowOut"></div>
@@ -13385,7 +13402,7 @@ async function saveSettings(){
       // Keep the record of when the last weekly send happened — losing it here
       // would let the cron send everybody a second copy the same morning.
       const wkWas=NOTIFY_PREFS.weekly||{};
-      prefs.weekly={on:$("wkOn").checked, day:$("wkDay").value,
+      prefs.weekly={on:$("wkOn").checked, day:$("wkDay").value, time:normTime($("wkTime")&&$("wkTime").value),
         kinds:SUMMARY_KINDS.map(k=>k.key).filter(k=>$("wk_"+k)&&$("wk_"+k).checked),
         lastSentYmd:wkWas.lastSentYmd||"", lastSentAt:wkWas.lastSentAt||0};
       // The completion report's on/off and per-technician reader lists.
