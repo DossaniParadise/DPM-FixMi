@@ -823,6 +823,8 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .set-tab:hover{color:var(--ink)}
 .set-tab.on{background:var(--amber-fill);color:#fff}
 .set-hint{color:var(--ink-dim);font-size:13px;margin-top:0}
+.cron-run{margin-top:10px;padding:8px 11px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line);font-size:12.5px;color:var(--ink-mid);line-height:1.45}
+.cron-run.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-fg)}
 /* ---- inventory ---- */
 .stk-tabs{margin-bottom:14px}
 .stk-dot{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--red);color:#fff;font-size:10.5px;font-weight:800;margin-left:3px}
@@ -1711,7 +1713,7 @@ window.addEventListener("storage",e=>{
 const APP_WRITE_PASSWORD = "rm123"; // must match ROLES.MAINTENANCE on the API
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.82";
+const APP_VERSION = "9.83";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -3136,11 +3138,12 @@ function tcSection(np){
       </div>`).join("");
   return `
       <div class="section-label" style="margin-top:24px">Technician completion report<span class="ln"></span></div>
-      <p class="set-hint">One email per technician, every Sunday night: each job they finished in the week just ended (Sunday to Saturday), day by day, with the store and the category. Tapping a job opens the full ticket \u2014 no FixMi login needed. Type who should read each technician\u2019s report; a technician with nobody listed is not sent. While Test mode is on, the real sends go to your test addresses instead.</p>
+      <p class="set-hint">One email per technician, every Monday morning: each job they finished in the week just ended (Sunday to Saturday), day by day, with the store and the category. Tapping a job opens the full ticket \u2014 no FixMi login needed. Type who should read each technician\u2019s report; a technician with nobody listed is not sent. While Test mode is on, the real sends go to your test addresses instead.</p>
       ${techs.length?`<div class="tc-list">${rows}</div>`
         :`<div class="rp-empty" style="padding:14px">No technicians in FindMi yet.</div>`}
       <label class="cat-chk" style="margin-top:14px"><input type="checkbox" id="tcOn"${c.on?" checked":""} onchange="sendSettingsHint()">
-        <span><b>Send it automatically every Sunday night</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Around 8pm Central in winter, 9pm in summer.${stt.lastSentAt?" Last sent "+esc(new Date(stt.lastSentAt).toLocaleString())+".":""} Nothing goes out on its own while this is unticked.</span></span></label>
+        <span><b>Send it automatically every Monday morning</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Between 4 and 5am Central in winter, 5 and 6am in summer.${stt.lastSentAt?" Last sent "+esc(new Date(stt.lastSentAt).toLocaleString())+".":""} Nothing goes out on its own while this is unticked.</span></span></label>
+      ${cronRunHtml("completion")}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn btn-primary btn-sm" id="tcNow" onclick="tcRunNow()">Send them all now</button>
         <button type="button" class="btn btn-ghost btn-sm" id="tcAllMe" onclick="tcSendTest('')">Email me every technician\u2019s</button>
@@ -13045,6 +13048,20 @@ async function saveVendorAccess(){
   }catch(e){ toast("Could not save that — try again","err"); }
   const host=$("vaRows"); if(host)host.innerHTML=vendorAccessRows();
 }
+/* What the scheduler last did, as the server noted it (admins/cronRuns). The
+   weekly clock runs every morning, so on a healthy setup this is never more
+   than a day old — even on days nothing is due, it says why it skipped. */
+function cronRunHtml(name){
+  const r=(((MASTER.admins||{}).cronRuns)||{})[name];
+  const every=name==="weekly"?1:7;               // days between runs
+  if(!r||!r.at)return `<div class="cron-run warn">⚠ <b>No automatic run has reached FixMi yet.</b> If the latest server files are deployed, the first one lands ${name==="weekly"?"tomorrow between 4 and 5am Central":"next Monday between 4 and 5am Central"}. If it still says this after that, the scheduler on Vercel is not running.</div>`;
+  const age=(Date.now()-r.at)/86400000;
+  const late=age>every+1;
+  const what=r.result==="error"?`<b style="color:var(--red)">failed</b>: ${esc(r.reason||"")}`
+    :r.result==="ran"?`<b>ran</b>${r.sent?` — ${r.sent} email${r.sent===1?"":"s"} sent`:""}${r.reason?` — ${esc(r.reason)}`:""}`
+    :`<b>checked</b>, nothing due: ${esc(r.reason||"")}`;
+  return `<div class="cron-run${late||r.result==="error"?" warn":""}">${late?"⚠ ":""}Last automatic run: ${esc(new Date(r.at).toLocaleString())} (${esc(r.via||"")}) — ${what}${late?` <b>That is ${Math.floor(age)} days ago: the scheduler has stopped.</b>`:""}</div>`;
+}
 function openSettings(){
   const adminEmails=[...new Set([...ADMIN_EMAILS,...Object.values(MASTER.admins||{}).map(a=>(a.email||"").toLowerCase()).filter(Boolean)])];
   const rows=adminEmails.map(em=>`
@@ -13160,8 +13177,9 @@ On Thu, Sep 25, 2026 at 9:14 AM FixMi <maintenance@dossaniparadise.com> wrote:
         <span><b>Send them automatically every week</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Leave this off until the previews look right. Nothing goes out on its own while it is unticked.</span></span></label>
       <div class="field" style="margin-top:10px;max-width:260px"><label class="label">Day</label>
         <select class="input" id="wkDay">${WEEK_DAYS.map(d=>`<option value="${d}"${np.weekly.day===d?" selected":""}>${d[0].toUpperCase()+d.slice(1)}</option>`).join("")}</select>
-        <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">Sent in the morning, Central time.${np.weekly.lastSentAt?" Last sent "+esc(new Date(np.weekly.lastSentAt).toLocaleString()) +".":""}</div>
+        <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">Sent between 4 and 5am Central (5–6am in summer).${np.weekly.lastSentAt?" Last sent "+esc(new Date(np.weekly.lastSentAt).toLocaleString()) +".":""}</div>
       </div>
+      ${cronRunHtml("weekly")}
       <button type="button" class="btn btn-ghost btn-sm" id="wkNow" onclick="summaryRunNow()" style="margin-top:12px">Send this week\u2019s summaries now</button>
       <div id="wkNowOut"></div>
       ${tcSection(np)}
