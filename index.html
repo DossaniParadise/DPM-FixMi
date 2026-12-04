@@ -823,6 +823,91 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .set-tab:hover{color:var(--ink)}
 .set-tab.on{background:var(--amber-fill);color:#fff}
 .set-hint{color:var(--ink-dim);font-size:13px;margin-top:0}
+/* ---- inventory ---- */
+.stk-tabs{margin-bottom:14px}
+.stk-dot{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--red);color:#fff;font-size:10.5px;font-weight:800;margin-left:3px}
+.stk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.stk-title{font-family:var(--disp);font-weight:800;font-size:18px}
+.stk-meta{font-size:12.5px;color:var(--ink-dim);margin-top:2px}
+.stk-low{color:var(--warn-link)} .stk-out{color:var(--red)}
+.stk-search{margin-bottom:10px}
+.stk-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:none;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.stk-row:hover{background:var(--panel-2)}
+.stk-row.out .stk-name{color:var(--red)}
+.stk-ph{width:46px;height:46px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid var(--line);background:var(--panel-2)}
+.stk-ph-none{display:grid;place-items:center;font-size:20px}
+.stk-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.stk-name{font-weight:650;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stk-sub{font-size:12px;color:var(--ink-dim);margin-top:1px}
+.stk-n{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;text-align:right}
+.stk-n b{font-size:19px;font-weight:800;font-family:var(--disp);line-height:1.1}
+.stk-n i{font-style:normal;font-size:11px;color:var(--ink-dim)}
+.stk-chip{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:.04em}
+.stk-chip.low{background:var(--pri-u-bg);color:var(--pri-u-fg);border:1px solid var(--pri-u-line)}
+.stk-chip.out{background:var(--pri-e-bg);color:var(--pri-e-fg);border:1px solid var(--pri-e-line)}
+.stk-hero{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+.stk-big{width:96px;height:96px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid var(--line);background:var(--panel-2);font-size:34px}
+.stk-where{font-size:12.5px;color:var(--ink-dim)}
+.stk-count{font-family:var(--disp);font-weight:900;font-size:34px;line-height:1.1;margin:2px 0}
+.stk-count small{font-family:var(--body);font-weight:500;font-size:13px;color:var(--ink-dim);margin-left:6px}
+.stk-count.out{color:var(--red)}
+.stk-facts{font-size:12.5px;color:var(--ink-mid);margin-top:6px}
+.stk-acts{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+.stk-acts .btn{flex:1 1 auto}
+.stk-hist{display:flex;flex-direction:column}
+.stk-mv{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.stk-mv i{font-style:normal;color:var(--ink-dim);font-size:11.5px}
+.stk-d{min-width:44px;text-align:right;font-family:var(--mono);font-weight:700}
+.stk-d.neg{color:var(--red)} .stk-d.pos{color:var(--green)}
+.stk-short{color:var(--warn-link);font-size:12px}
+.stk-lead{margin:0 0 12px;color:var(--ink-mid);font-size:14px}
+.stk-hint{font-size:11.5px;color:var(--ink-dim);line-height:1.35}
+.stk-qrow{display:flex;align-items:flex-start;gap:10px}
+.stk-qrow .field{flex:1;display:flex;flex-direction:column;gap:3px}
+.stk-plus{padding-top:9px;font-weight:700;color:var(--ink-dim)}
+.stk-2{display:flex;gap:12px;margin-top:12px}
+.stk-2 .field{flex:1;min-width:0}
+.stk-price{display:flex;align-items:center;gap:6px}
+.stk-price span{color:var(--ink-dim)}
+.stk-price select{max-width:118px}
+.stk-edit-ph{position:relative;border:1.5px dashed var(--line);border-radius:12px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:var(--panel-2);overflow:hidden;color:var(--ink-dim);text-align:center;padding:10px}
+.stk-edit-ph img{max-height:180px;max-width:100%;border-radius:8px}
+.stk-ph-chg{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;padding:3px 8px;border-radius:99px}
+.stk-del{margin-top:18px;color:var(--red)}
+.stk-room{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--panel)}
+.stk-room-h{display:flex;gap:8px;align-items:center}
+.stk-room-sub{font-size:12px;color:var(--ink-dim);margin:8px 0 6px}
+.stk-techs{display:flex;flex-wrap:wrap;gap:6px}
+.stk-tech{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:12.5px;cursor:pointer;background:var(--panel-2)}
+.stk-tech.on{border-color:var(--amber);background:var(--tint)}
+.stk-add-room{display:flex;gap:8px}
+@media(max-width:600px){.stk-2{flex-direction:column;gap:0}.stk-2 .field{margin-top:12px}}
+/* ---- consumables at Finish ---- */
+.cons{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel-2);transition:border-color .15s,box-shadow .15s}
+.cons.cons-need{border-color:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.15)}
+.cons-req{font-weight:600;font-size:10px;color:var(--red);letter-spacing:.05em;text-transform:uppercase;margin-left:4px}
+.cons-pick{display:flex;gap:8px;margin-top:6px}
+.cons-pick select{flex:1 1 0;min-width:0;padding-left:10px;padding-right:22px}
+.cons-no{flex:0 0 auto;min-width:58px}
+.cons-line{padding:9px 0;border-bottom:1px solid var(--line)}
+.cons-line:first-child{margin-top:8px}
+.cons-top{display:flex;align-items:flex-start;gap:6px}
+.cons-nm{flex:1;min-width:0;font-weight:650;font-size:14.5px;line-height:1.3}
+.cons-name{flex:1;min-width:0;padding:7px 9px;font-size:14px}
+.cons-bot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.cons-sub{font-size:11.5px;color:var(--ink-dim);min-width:0}
+.cons-cost{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-dim);min-width:0}
+.cons-price{padding:5px 8px;font-size:13px;width:76px}
+.cons-step{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.cons-step button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font-size:18px;font-weight:700;color:var(--ink);cursor:pointer;line-height:1}
+.cons-step span{min-width:28px;text-align:center;font-weight:700;font-size:15px}
+.cons-step .cons-pk{width:auto;padding:0 7px;font-size:11.5px;margin-right:4px;color:var(--ink-mid)}
+.cons-x{border:none;background:none;color:var(--ink-dim);font-size:15px;cursor:pointer;padding:2px 4px;flex-shrink:0}
+.cons-hand{margin-top:8px;display:inline-block}
+.cons-box .cons-row{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:2px 0}
+.cons-box .cons-row i{font-style:normal;color:var(--ink-dim);font-size:12px}
+.cons-box .cons-tot{border-top:1px solid var(--line);margin-top:4px;padding-top:5px;font-weight:700}
+
 .upload-zone.uz-need{border-color:var(--red);background:rgba(220,38,38,.06)}
 .num-out{margin-top:12px;font-size:13px;color:var(--ink)}
 .num-row{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
@@ -1507,6 +1592,7 @@ body.simulating .wrap{padding-bottom:40px}
     <button class="icon-btn hidden cost-btn" id="costBtn" title="Job costs — match PayMi invoices to jobs" onclick="openJobCosts()">$</button>
     <button class="icon-btn hidden" id="insightsBtn" title="Insights — spend, time in status, open backlog" aria-label="Insights" onclick="openInsights()">💡</button>
     <button class="icon-btn hidden" id="vendorTopBtn" title="Techs &amp; vendors" onclick="openVendors()">🏢</button>
+    <button class="icon-btn hidden" id="stockBtn" title="Inventory — van and storage" aria-label="Inventory" onclick="openStock()">📦</button>
     <button class="icon-btn hidden" id="settingsBtn" title="Settings" onclick="openSettings()">⚙</button>
     <button class="icon-btn" title="Sign out" onclick="logout()">⏻</button>
   </div>
@@ -1625,7 +1711,7 @@ window.addEventListener("storage",e=>{
 const APP_WRITE_PASSWORD = "rm123"; // must match ROLES.MAINTENANCE on the API
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.80";
+const APP_VERSION = "9.81";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -3520,6 +3606,7 @@ async function refresh(){
       else delete COST_ECHO[id];                   // server has it — echo done
     }
   }
+  applyStockEcho();            // inventory: our own recent writes win over the cached copy
   // reply numbers are stored as contact info on each Overwatch admin record
   REPLY_NUMBERS={};
   Object.values(MASTER.admins||{}).forEach(a=>{
@@ -4840,6 +4927,7 @@ function enterAppChrome(){
   $("costBtn").classList.toggle("hidden",SESSION.role!=="admin");
   $("insightsBtn").classList.toggle("hidden",SESSION.role!=="admin");
   $("settingsBtn").classList.toggle("hidden",!realAdmin);
+  $("stockBtn").classList.toggle("hidden",!canSeeStock());
   document.body.classList.toggle("no-reftags",!SHOW_REF_TAGS);
 }
 function enterApp(){
@@ -5803,7 +5891,7 @@ function ticketRow(t){
           <span class="r-sep">·</span><span title="When it was opened">opened ${timeAgo(t.createdAt)}</span>
           ${actChip}
           ${photoN?`<span class="r-sep">·</span><span>📷 ${photoN}</span>`:""}
-          ${isAdmin&&ticketCost(t._id)>0?`<span class="r-sep">·</span><span class="r-cost mono">${fmtMoney(ticketCost(t._id))}</span>`:""}
+          ${isAdmin&&(ticketCost(t._id)+consCost(t))>0?`<span class="r-sep">·</span><span class="r-cost mono">${fmtMoney(ticketCost(t._id)+consCost(t))}</span>`:""}
         </div>
       </div>
       <div class="row-right">${right}</div>
@@ -7305,6 +7393,7 @@ function openTicket(id,ret){
       ${(t.closeNote&&t.closeNote.text)?`<div class="close-note">
         <b>Closing notes — ${esc(t.closeNote.by||"")}${t.closeNote.at?" · "+fmtDateShort(t.closeNote.at):""}</b>
         ${esc(t.closeNote.text)}</div>`:""}
+      ${consBlockHtml(t)}
       ${photoThumbs(t)}
       <div class="detail-row"><span class="k">Category</span><span class="v">${esc(catPath(t))}</span></div>
       <div class="detail-row"><span class="k">Priority</span><span class="v">${PRIORITIES[t.priority]||"Normal"}</span></div>
@@ -7684,7 +7773,7 @@ function roBlocked(id){
   if(closedReadOnly(t)){toast(CLOSED_RO_MSG,"err");return true}
   return false;
 }
-async function patchTicket(id,patch,activityEntry){
+async function patchTicket(id,patch,activityEntry,extra){
   const t=TICKETS[id];if(!t){toast("Ticket not found","err");return false}
   if(t.pending||t.failed){toast(t.failed?"That ticket was not submitted":"That ticket is still submitting \u2014 give it a moment","err");return false}
   if(patch&&patch.status==="closed"&&t.status!=="closed"&&!canCloseTickets()){toast(NO_CLOSE_MSG,"err");return false}
@@ -7697,7 +7786,11 @@ async function patchTicket(id,patch,activityEntry){
   if(!updated.shareToken)updated.shareToken=newShareToken(); // v6.29: every ticket carries a link token
   showLoader(true);
   try{
-    await apiWrite(`${TICKETS_NODE}/${id}`,updated);
+    /* extra: other paths that must land in the SAME write as the ticket —
+       the inventory moves of a finish. One request, so a job is never marked
+       finished without its consumables coming off the counts, or the reverse. */
+    if(extra&&Object.keys(extra).length) await apiWriteMulti({[`${TICKETS_NODE}/${id}`]:updated,...extra});
+    else await apiWrite(`${TICKETS_NODE}/${id}`,updated);
     // Keep the lazy closed-cache coherent (Closed tab must be instantly right).
     if(updated.status==="closed")CLOSED_TICKETS[id]=updated;
     else delete CLOSED_TICKETS[id];
@@ -8088,10 +8181,15 @@ async function techFinish(id){
    finished (preserving the clock-out timestamps). */
 let finishPhotos=[];
 let finishThenStart=null; // ticket id to put in_progress after this finish (chaining)
+/* The notes outlive the "finish without a photo?" question. That question
+   replaces the sheet, so the box was gone by the time "Finish anyway" read it
+   and the note was silently dropped. */
+let FIN_NOTE={id:null,text:""};
+function finNoteNow(id){const el=$("finNote");return el?el.value:(FIN_NOTE.id===id?FIN_NOTE.text:"")}
 function openFinish(id,opts){
   if(roBlocked(id))return;
   finishPhotos=[];
-  const keepNote=(($("finNote")||{}).value||"");
+  const keepNote=finNoteNow(id);
   finishThenStart=(opts&&opts.thenStart)||null;
   const cancelAct = finishThenStart ? `closeModal()` : `openTicket('${id}')`;
   modal(`<div class="sheet-head"><h2>Finish job</h2><button class="x-btn" onclick="${cancelAct}">✕</button></div>
@@ -8105,8 +8203,9 @@ function openFinish(id,opts){
       <div class="preview-strip" id="finPreview"></div>
       <div class="field" style="margin-top:14px"><label class="label">Notes
         <span style="font-weight:400;color:var(--ink-dim)">· optional</span></label>
-        <textarea class="input" id="finNote" rows="2" placeholder="What you did, or anything the office should know…">${esc(keepNote)}</textarea>
+        <textarea class="input" id="finNote" rows="2" placeholder="What you did, or anything the office should know…" oninput="FIN_NOTE={id:'${id}',text:this.value}">${esc(keepNote)}</textarea>
       </div>
+      ${consNeeded()?consSectionHtml(id):""}
     </div>
     <div class="sheet-foot">
       <button class="btn btn-ghost" style="flex:1" onclick="${cancelAct}">Cancel</button>
@@ -8146,6 +8245,8 @@ function renderFinishPreview(){
   applyTags();
 }
 async function confirmFinish(id){
+  FIN_NOTE={id,text:finNoteNow(id)};
+  {const miss=consProblem(id); if(miss){consFlag(miss);return}}
   const urls=finishPhotos.filter(p=>p.url).map(p=>p.url);
   if(!urls.length){
     // No photo: remind once, but let them proceed if they insist.
@@ -8163,7 +8264,8 @@ async function finalizeFinish(id){
   const urls=finishPhotos.filter(p=>p.url).map(p=>p.url);
   const btn=$("finConfirm");if(btn){btn.disabled=true;btn.innerHTML='<span class="inline-spin"></span> Finishing…'}
   // Optional — an empty box finishes exactly as before.
-  const note=(($("finNote")||{}).value||"").trim();
+  const note=String(finNoteNow(id)||"").trim();
+  {const miss=consProblem(id); if(miss){openFinish(id,finishThenStart?{thenStart:finishThenStart}:undefined);setTimeout(()=>consFlag(miss),50);return}}
   const t=TICKETS[id];const photos=(t&&Array.isArray(t.photos)?t.photos.slice():[]).concat(urls);
   const patch={status:"finished",finishedAt:now(),photos};
   if(t&&t.clockInAt&&!t.clockOutAt)patch.clockOutAt=now();
@@ -8172,11 +8274,35 @@ async function finalizeFinish(id){
     noteTxt = note;
     patch.closeNote={text:note,by:SESSION.name,at:now()};
   }
-  if(await patchTicket(id,patch,{action:"clockout",toStatus:"finished",note:noteTxt})){
+  const cons=consBuild(id);
+  if(cons){
+    Object.assign(patch,cons.patch);
+    if(cons.lines.length)noteTxt+=" · used "+cons.lines.map(l=>`${l.qty} × ${l.name}`).join(", ");
+  }
+  const withStock=!!(cons&&Object.keys(cons.rel).length);
+  let okFin=await patchTicket(id,patch,{action:"clockout",toStatus:"finished",note:noteTxt},withStock?stockAbs(cons.rel):null);
+  let stockOk=withStock&&okFin;
+  /* If the inventory part is what the database refused, the job must still
+     get finished: a technician is never stuck on site over a count. The
+     ticket keeps the list (flagged), and the counts are left for Overwatch. */
+  if(!okFin&&withStock&&TICKETS[id]&&TICKETS[id].status!=="finished"){         // one more try, together
+    await new Promise(r=>setTimeout(r,1200));
+    okFin=stockOk=await patchTicket(id,patch,{action:"clockout",toStatus:"finished",note:noteTxt},stockAbs(cons.rel));
+  }
+  if(!okFin&&withStock&&TICKETS[id]&&TICKETS[id].status!=="finished"){
+    okFin=await patchTicket(id,{...patch,consumablesNotCounted:true},{action:"clockout",toStatus:"finished",note:noteTxt});
+    if(okFin)setTimeout(()=>toast("Finished — but the inventory counts could not be updated. Overwatch has been flagged on the ticket.","err"),300);
+  }
+  if(okFin){
+    if(stockOk){
+      stockEchoLocal(cons.rel);
+      stockNotify(cons.touched,{ticketId:id,shortId:(TICKETS[id]||{}).shortId||""});
+    }
+    FIN_CONS=null; FIN_NOTE={id:null,text:""};
     finishPhotos=[];
     const next=finishThenStart;finishThenStart=null;
     if(next){toast("Finished · starting next job");doTechStart(next);}
-    else{toast(urls.length?"Finished · photo added":"Finished");openTicket(id);}
+    else{if(!withStock||stockOk)toast(urls.length?"Finished · photo added":"Finished");openTicket(id);}
   }else if(btn){btn.disabled=false;btn.innerHTML="✓ Mark finished"}
 }
 let waitReason=null;
@@ -9213,6 +9339,641 @@ function owDotClick(g){
 
 
 
+/* ============================================================ INVENTORY (Van + Storage)
+   Two kinds of stock location:
+     • a VAN — one per technician, theirs alone;
+     • a STOREROOM — shared, several of them, run by Overwatch; each one is
+       open to the technicians Overwatch ticks against it.
+
+   Everything lives in the master under admins/stock:
+     locs/<id>   = {id, kind:"storage", name, techs:{<techId>:true}}
+     items/<id>  = {id, loc, name, photo, pack, price, per, warn, qty, moves:{…}}
+     alerts/<id> = written by the server only: when the low / out email went
+
+   COUNTS ARE KEPT IN PIECES. A box of 10 faceplates is pack:10; using one
+   takes 1 off, and the tenth one empties the box. On screen it reads
+   "4 packs + 3" so nobody has to divide.
+
+   A count is never overwritten. Every change — used on a job, restocked,
+   counted — is its own small record under the item's moves, with its own key:
+       current count = qty (the starting point) + the sum of every move
+   The master is served through a cache up to a minute old, so two people
+   writing "the new total" a few seconds apart would quietly undo each other.
+   Two people each adding a move cannot. It also gives every item its history.
+   Old moves are folded into qty now and then so the record does not grow
+   without end (see stockFold). */
+const STOCK_NODE="admins/stock";
+const STOCK_URL=NOTIFY_URL.replace(/\/api\/notify$/,"/api/stock");
+let STOCK_ECHO={};          // rel path -> {v,at}: our writes, kept over the (stale) master for a while
+const STOCK_ECHO_MS=3*60*1000;
+function stockRoot(){MASTER.admins=MASTER.admins||{};const s=MASTER.admins.stock=MASTER.admins.stock||{};
+  s.locs=s.locs||{};s.items=s.items||{};return s}
+function stockLocs(){return stockRoot().locs}
+function stockItems(){return stockRoot().items}
+function stockSettings(){return stockRoot().settings||{}}
+function setPath(obj,rel,v){
+  const parts=rel.split("/");let o=obj;
+  for(let i=0;i<parts.length-1;i++){if(!o[parts[i]]||typeof o[parts[i]]!=="object")o[parts[i]]={};o=o[parts[i]]}
+  const k=parts[parts.length-1];
+  if(v===null||v===undefined)delete o[k];else o[k]=v;
+}
+/* Called at the end of every refresh(): put our recent writes back over the
+   copy the server handed us, which may not show them yet. */
+function applyStockEcho(){
+  const root=stockRoot(), t=now();
+  for(const [rel,e] of Object.entries(STOCK_ECHO)){
+    if(t-e.at>STOCK_ECHO_MS){delete STOCK_ECHO[rel];continue}
+    setPath(root,rel,e.v===null?null:JSON.parse(JSON.stringify(e.v)));
+  }
+}
+/* One request, any number of paths under admins/stock. Applied here at once,
+   so the screen never waits on the server. */
+function stockAbs(rel){const u={};Object.entries(rel).forEach(([k,v])=>{u[STOCK_NODE+"/"+k]=v});return u}
+function stockEchoLocal(rel){
+  const at=now(), root=stockRoot();
+  Object.entries(rel).forEach(([k,v])=>{STOCK_ECHO[k]={v,at};setPath(root,k,v===null?null:JSON.parse(JSON.stringify(v)))});
+}
+async function stockWrite(rel){
+  await apiWriteMulti(stockAbs(rel));
+  stockEchoLocal(rel);
+}
+
+/* ---- reading an item ---- */
+function stockMoves(it){return Object.entries((it&&it.moves)||{}).map(([k,m])=>({k,...m})).sort((a,b)=>(b.at||0)-(a.at||0))}
+function stockCount(it){
+  if(!it)return 0;
+  let n=Number(it.qty)||0;
+  Object.values(it.moves||{}).forEach(m=>{n+=Number(m&&m.d)||0});
+  return Math.round(n*1000)/1000;
+}
+function stockPack(it){const p=Math.floor(Number(it&&it.pack)||1);return p>1?p:1}
+/* "43" → "4 packs + 3" for a pack of 10; plain "43" otherwise. */
+function stockQtyText(it,n){
+  if(n===undefined)n=stockCount(it);
+  const p=stockPack(it);
+  if(p<=1||n<=0)return String(Math.max(0,n));
+  const packs=Math.floor(n/p), rest=n-packs*p;
+  if(!packs)return `${rest} loose`;
+  return `${packs} pack${packs===1?"":"s"}${rest?` + ${rest}`:""}`;
+}
+/* What one piece costs, whichever way the price was entered. */
+function stockUnitCost(it){
+  const price=Number(it&&it.price)||0;
+  return (it&&it.per==="each")?price:price/stockPack(it);
+}
+function stockPriceText(it){
+  const price=Number(it&&it.price)||0; if(!price)return "";
+  return it.per==="each"||stockPack(it)===1?`${fmtMoney(price)} each`:`${fmtMoney(price)} / pack`;
+}
+/* The level that triggers the "running low" email, in pieces. Nothing set
+   means one pack for a pack item, two for a single item. */
+function stockWarn(it){
+  const w=Number(it&&it.warn);
+  if(isFinite(w)&&w>=0&&it.warn!==""&&it.warn!==null&&it.warn!==undefined)return w;
+  return stockPack(it)>1?stockPack(it):2;
+}
+function stockState(it){const n=stockCount(it);return n<=0?"out":(n<=stockWarn(it)?"low":"ok")}
+
+/* ---- locations ---- */
+const VAN_PREFIX="van_";
+function vanLocId(techId){return VAN_PREFIX+techId}
+function isVanLoc(loc){return String(loc||"").startsWith(VAN_PREFIX)}
+function vanTechId(loc){return isVanLoc(loc)?String(loc).slice(VAN_PREFIX.length):null}
+function techNameOf(id){return ((MASTER.repairTechnicians||{})[id]||{}).name||"Unknown tech"}
+function stockLocName(loc){
+  if(isVanLoc(loc)){const id=vanTechId(loc);return (SESSION&&SESSION.role==="tech"&&id===SESSION.refId)?"My van":techNameOf(id)+"'s van"}
+  return (stockLocs()[loc]||{}).name||"Storeroom";
+}
+function stockLocShort(loc){return isVanLoc(loc)?"Van":stockLocName(loc)}
+function storeroomIds(){return Object.keys(stockLocs()).filter(id=>stockLocs()[id]&&stockLocs()[id].kind!=="van")
+  .sort((a,b)=>stockLocName(a).localeCompare(stockLocName(b)))}
+function storeroomTechIds(loc){return Object.keys(((stockLocs()[loc]||{}).techs)||{}).filter(k=>stockLocs()[loc].techs[k])}
+/* What this person can see. A technician: their own van and the storerooms
+   they are ticked against. Overwatch: everything. */
+function myStockLocs(){
+  if(!SESSION)return [];
+  if(SESSION.role==="tech")return [vanLocId(SESSION.refId),...storeroomIds().filter(l=>storeroomTechIds(l).includes(SESSION.refId))];
+  if(SESSION.role==="admin")return [...storeroomIds(),
+    ...Object.keys(MASTER.repairTechnicians||{}).sort((a,b)=>techNameOf(a).localeCompare(techNameOf(b))).map(vanLocId)];
+  return [];
+}
+function canSeeStock(){return !!SESSION&&(SESSION.role==="tech"||SESSION.role==="admin")}
+/* Add, rename, re-photo, re-price and delete items: Overwatch anywhere; a
+   technician in their own van. Restock and recount: also a technician in a
+   storeroom they are ticked against. Storerooms themselves: Overwatch. */
+function canEditStockItems(loc){
+  if(!SESSION)return false;
+  if(SESSION.role==="admin")return true;
+  return SESSION.role==="tech"&&loc===vanLocId(SESSION.refId);
+}
+function canCountStock(loc){return canEditStockItems(loc)||(SESSION&&SESSION.role==="tech"&&myStockLocs().includes(loc))}
+function itemsAt(loc){return Object.values(stockItems()).filter(it=>it&&it.loc===loc&&!it.gone)
+  .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")))}
+
+/* ---- the server email ---- */
+/* Ask the server to look at these items. It reads the master itself (fresh,
+   past the cache), decides which are low or out, and sends only what it has
+   not already sent since the last restock — so calling it too often costs
+   nothing and calling it from two phones at once does not send twice. */
+function stockNotify(itemIds,ctx){
+  const ids=[...new Set(itemIds||[])].filter(Boolean);
+  if(!ids.length||!STOCK_URL||!NOTIFY_SECRET)return;
+  try{
+    fetchWithTimeout(STOCK_URL,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({secret:NOTIFY_SECRET,items:ids,
+        techId:(SESSION&&SESSION.role==="tech")?SESSION.refId:null,
+        actorName:(SESSION&&SESSION.name)||"",...(ctx||{})})},15000)
+      .then(r=>r.json().catch(()=>({}))).then(r=>{
+        if(r&&r.error)console.warn("[stock] "+r.error);
+        else console.log("[stock] checked "+ids.length+" item(s) → "+((r&&r.sent)||0)+" email(s)",r);
+      }).catch(e=>console.warn("[stock] could not reach the server:",e.message));
+  }catch(e){console.warn("[stock]",e)}
+}
+
+/* ---- keeping the record small ----
+   An item used a few times a day collects hundreds of moves a year, and the
+   master is downloaded by every phone every 20 seconds. Moves older than 120
+   days are added into qty and dropped. Their history is not lost where it
+   matters: every use is also on the ticket it was used for. */
+const STOCK_KEEP_DAYS=120;
+async function stockFold(){
+  if(!canSeeStock())return;
+  const cutoff=now()-STOCK_KEEP_DAYS*86400000, rel={};
+  myStockLocs().forEach(loc=>itemsAt(loc).forEach(it=>{
+    const old=Object.entries(it.moves||{}).filter(([,m])=>m&&(m.at||0)<cutoff);
+    if(old.length<20)return;
+    const add=old.reduce((s,[,m])=>s+(Number(m.d)||0),0);
+    rel[`items/${it.id}/qty`]=(Number(it.qty)||0)+add;
+    old.forEach(([k])=>{rel[`items/${it.id}/moves/${k}`]=null});
+  }));
+  if(Object.keys(rel).length){try{await stockWrite(rel)}catch(e){console.warn("[stock] fold",e)}}
+}
+
+/* ============================================================ INVENTORY SCREEN */
+let STK={loc:null,q:"",tab:"items"};
+function openStock(loc){
+  if(!canSeeStock()){toast("Inventory is for technicians and Overwatch","err");return}
+  const locs=myStockLocs();
+  if(loc)STK.loc=loc;
+  if(!STK.loc||(!locs.includes(STK.loc)&&STK.loc!=="__setup"))STK.loc=locs[0]||(SESSION.role==="admin"?"__setup":null);
+  drawInventory();
+  stockFold();
+}
+function stkSetLoc(loc){STK.loc=loc;STK.q="";drawInventory()}
+function drawInventory(){
+  const locs=myStockLocs(), isAdmin=SESSION.role==="admin";
+  const tab=(loc)=>{
+    const its=itemsAt(loc), bad=its.filter(it=>stockState(it)!=="ok").length;
+    return `<button class="ce-tab${STK.loc===loc?" on":""}" onclick="stkSetLoc('${loc}')">${isVanLoc(loc)?"🚐 ":"🏬 "}${esc(stockLocName(loc))}${bad?` <span class="stk-dot">${bad}</span>`:""}</button>`;
+  };
+  const tabs=locs.map(tab).join("")+(isAdmin?`<button class="ce-tab${STK.loc==="__setup"?" on":""}" onclick="stkSetLoc('__setup')">⚙ Storerooms &amp; alerts</button>`:"");
+  const body=STK.loc==="__setup"?stockSetupHtml():(STK.loc?stockLocHtml(STK.loc):
+    `<div class="rp-empty">No inventory yet.</div>`);
+  modal(`<div class="sheet-head"><h2>Inventory</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-body">
+      <div class="ce-tabs stk-tabs">${tabs}</div>
+      <div id="stkBody">${body}</div>
+    </div>`);
+}
+function stockLocHtml(loc){
+  const its=itemsAt(loc), q=STK.q.trim().toLowerCase();
+  const shown=q?its.filter(it=>String(it.name||"").toLowerCase().includes(q)):its;
+  const low=its.filter(it=>stockState(it)==="low").length, out=its.filter(it=>stockState(it)==="out").length;
+  const value=its.reduce((s,it)=>s+Math.max(0,stockCount(it))*stockUnitCost(it),0);
+  const isSto=!isVanLoc(loc);
+  const who=isSto?storeroomTechIds(loc).map(techNameOf):[];
+  const head=`<div class="stk-head">
+      <div><div class="stk-title">${esc(stockLocName(loc))}</div>
+        <div class="stk-meta">${its.length} item${its.length===1?"":"s"}${low?` · <b class="stk-low">${low} low</b>`:""}${out?` · <b class="stk-out">${out} out</b>`:""}${
+          value>0&&SESSION.role==="admin"?` · ${fmtMoney(value)} on hand`:""}${isSto?` · ${who.length?"used by "+esc(who.join(", ")):"no technicians ticked yet"}`:""}</div></div>
+      ${canEditStockItems(loc)?`<button class="btn btn-primary btn-sm" onclick="openStockItemEdit(null,'${loc}')">＋ Add item</button>`:""}
+    </div>
+    ${its.length>6?`<input class="input stk-search" type="search" placeholder="Find an item…" value="${escA(STK.q)}" oninput="STK.q=this.value;stkRepaintList('${loc}')">`:""}`;
+  return head+`<div id="stkList">${stockListHtml(loc,shown)}</div>`;
+}
+function stkRepaintList(loc){
+  const its=itemsAt(loc), q=STK.q.trim().toLowerCase();
+  const el=$("stkList"); if(el)el.innerHTML=stockListHtml(loc,q?its.filter(it=>String(it.name||"").toLowerCase().includes(q)):its);
+}
+function stockThumb(it,cls){
+  return it&&it.photo?`<img class="${cls||"stk-ph"}" src="${escA(it.photo)}" alt="" loading="lazy">`:`<span class="${cls||"stk-ph"} stk-ph-none">📦</span>`;
+}
+function stockListHtml(loc,list){
+  if(!list.length)return `<div class="rp-empty">${STK.q?"Nothing matches.":(canEditStockItems(loc)?"Nothing here yet. Add the first item with ＋ Add item.":"Nothing has been added here yet.")}</div>`;
+  /* Out first, then low, then the rest — what needs buying is what you came for. */
+  const rank={out:0,low:1,ok:2};
+  return list.slice().sort((a,b)=>rank[stockState(a)]-rank[stockState(b)]||String(a.name).localeCompare(String(b.name)))
+    .map(it=>{
+      const st=stockState(it), n=stockCount(it), p=stockPack(it);
+      return `<button class="stk-row ${st}" onclick="openStockItem('${it.id}')">
+        ${stockThumb(it)}
+        <span class="stk-txt"><span class="stk-name">${esc(it.name||"Unnamed")}</span>
+          <span class="stk-sub">${[p>1?`pack of ${p}`:"",stockPriceText(it)].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</span></span>
+        <span class="stk-n"><b>${Math.max(0,n)}</b>${p>1&&n>0?`<i>${esc(stockQtyText(it,n))}</i>`:""}
+          ${st!=="ok"?`<span class="stk-chip ${st}">${st==="out"?"OUT":"LOW"}</span>`:""}</span>
+      </button>`;}).join("");
+}
+
+/* ---- one item ---- */
+function openStockItem(id){
+  const it=stockItems()[id]; if(!it){toast("That item is gone","err");drawInventory();return}
+  const n=stockCount(it), st=stockState(it), p=stockPack(it), loc=it.loc;
+  const moves=stockMoves(it).slice(0,25);
+  const mv=m=>{
+    const d=Number(m.d)||0;
+    const what=m.why==="used"?`Used${m.s?` on <b>${esc(m.s)}</b>`:""}`:m.why==="restock"?"Restocked":m.why==="count"?"Counted":m.why==="new"?"Added":"Changed";
+    const short=m.w&&Number(m.w)>-d?` <span class="stk-short">(${Number(m.w)} used, only ${-d} on the count)</span>`:"";
+    return `<div class="stk-mv"><span class="stk-d ${d<0?"neg":"pos"}">${d>0?"+":""}${d}</span>
+      <span class="stk-mv-t">${what}${short}${m.n?` — ${esc(m.n)}`:""}<br><i>${esc(m.by||"")} · ${fmtDate(m.at)}</i></span></div>`;
+  };
+  modal(`<div class="sheet-head"><button class="x-btn" title="Back" onclick="openStock('${loc}')">‹</button>
+      <h2>${esc(it.name||"Item")}</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-body">
+      <div class="stk-hero">
+        ${stockThumb(it,"stk-big")}
+        <div><div class="stk-where">${isVanLoc(loc)?"🚐":"🏬"} ${esc(stockLocName(loc))}</div>
+          <div class="stk-count ${st}">${Math.max(0,n)}<small>${p>1?` pieces · ${esc(stockQtyText(it,n))}`:" on hand"}</small></div>
+          ${st!=="ok"?`<span class="stk-chip ${st}">${st==="out"?"OUT OF STOCK":"RUNNING LOW"}</span>`:""}
+          <div class="stk-facts">${[p>1?`Pack of ${p}`:"Sold singly",stockPriceText(it),
+            `Warn at ${stockWarn(it)}${p>1?` (${esc(stockQtyText(it,stockWarn(it)))})`:""}`].filter(Boolean).map(esc).join(" · ")}</div></div>
+      </div>
+      ${canCountStock(loc)?`<div class="stk-acts">
+        <button class="btn btn-primary" onclick="openStockAdjust('${id}','restock')">＋ Restock</button>
+        <button class="btn btn-ghost" onclick="openStockAdjust('${id}','count')">✎ Correct the count</button>
+        ${canEditStockItems(loc)?`<button class="btn btn-ghost" onclick="openStockItemEdit('${id}')">Edit details</button>`:""}
+      </div>`:""}
+      <div class="section-label">History<span class="ln"></span></div>
+      <div class="stk-hist">${moves.length?moves.map(mv).join(""):`<div class="rp-empty">No changes yet.</div>`}</div>
+      ${stockMoves(it).length>25?`<p class="cr-hint">Showing the latest 25. Every use is also on the ticket it was used for.</p>`:""}
+    </div>`);
+}
+/* Restock adds; a count says what is actually there and records the
+   difference. Pack items are entered as packs + loose pieces. */
+function openStockAdjust(id,kind){
+  const it=stockItems()[id]; if(!it)return;
+  const p=stockPack(it), n=Math.max(0,stockCount(it));
+  const isCount=kind==="count";
+  const packs=isCount?Math.floor(n/p):0, loose=isCount?n-Math.floor(n/p)*p:0;
+  modal(`<div class="sheet-head"><button class="x-btn" onclick="openStockItem('${id}')">‹</button>
+      <h2>${isCount?"Correct the count":"Restock"}</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-body">
+      <p class="stk-lead">${esc(it.name)} · ${esc(stockLocName(it.loc))} · now <b>${n}</b>${p>1?` (${esc(stockQtyText(it,n))})`:""}</p>
+      <label class="label">${isCount?"How many are there right now?":"How many are you adding?"}</label>
+      <div class="stk-qrow">
+        ${p>1?`<div class="field"><input class="input" id="saPacks" type="number" inputmode="numeric" min="0" step="1" value="${isCount?packs:1}"><span class="stk-hint">packs of ${p}</span></div><span class="stk-plus">+</span>`:""}
+        <div class="field"><input class="input" id="saLoose" type="number" inputmode="numeric" min="0" step="1" value="${isCount?loose:(p>1?0:1)}"><span class="stk-hint">${p>1?"loose pieces":"pieces"}</span></div>
+      </div>
+      <div class="field" style="margin-top:12px"><label class="label">Note <span style="font-weight:400;color:var(--ink-dim)">· optional</span></label>
+        <input class="input" id="saNote" placeholder="${isCount?"e.g. found 2 in the wrong bin":"e.g. Home Depot run"}"></div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-ghost" style="flex:1" onclick="openStockItem('${id}')">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" id="saGo" onclick="saveStockAdjust('${id}','${kind}')">${isCount?"Save count":"＋ Add to stock"}</button></div>`);
+  setTimeout(()=>{const f=$(p>1&&!isCount?"saPacks":"saLoose");if(f){f.focus();f.select&&f.select()}},60);
+}
+function readPiecesInputs(p,packId,looseId){
+  const pk=p>1?Math.max(0,Math.floor(Number(($(packId)||{}).value)||0)):0;
+  const ls=Math.max(0,Math.floor(Number(($(looseId)||{}).value)||0));
+  return pk*p+ls;
+}
+async function saveStockAdjust(id,kind){
+  const it=stockItems()[id]; if(!it)return;
+  const p=stockPack(it), val=readPiecesInputs(p,"saPacks","saLoose"), cur=stockCount(it);
+  const d=kind==="count"?val-cur:val;
+  if(kind!=="count"&&d<=0){toast("Enter how many you are adding","err");return}
+  if(kind==="count"&&d===0){toast("That is already the count");openStockItem(id);return}
+  const note=(($("saNote")||{}).value||"").trim();
+  const btn=$("saGo"); if(btn){btn.disabled=true;btn.innerHTML='<span class="inline-spin"></span> Saving…'}
+  const mid=uid();
+  try{
+    await stockWrite({[`items/${id}/moves/${mid}`]:{d,at:now(),by:SESSION.name,why:kind,...(note?{n:note}:{})},
+      [`items/${id}/updatedAt`]:now()});
+    toast(kind==="count"?`Count saved · ${val}`:`Added ${val} · now ${cur+d}`);
+    if(d<0)stockNotify([id],{why:"count"});
+    else stockNotify([id],{why:"restock"});         // lets the server re-arm the alert once it is back above the line
+    openStockItem(id);
+  }catch(e){toast(e.message||"Could not save","err");if(btn){btn.disabled=false;btn.textContent=kind==="count"?"Save count":"＋ Add to stock"}}
+}
+
+/* ---- add / edit an item ---- */
+let STK_EDIT_PHOTO=null;     // {file,localUrl,url,uploading} while the sheet is open
+function openStockItemEdit(id,loc){
+  const it=id?stockItems()[id]:null;
+  loc=it?it.loc:loc;
+  if(!canEditStockItems(loc)){toast("Only Overwatch can add or change items here","err");return}
+  STK_EDIT_PHOTO=it&&it.photo?{url:it.photo,localUrl:it.photo}:null;
+  const p=it?stockPack(it):1;
+  const startPacks=0;
+  modal(`<div class="sheet-head"><button class="x-btn" onclick="${it?`openStockItem('${id}')`:`openStock('${loc}')`}">‹</button>
+      <h2>${it?"Edit item":"Add an item"}</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-body">
+      <p class="stk-lead">${isVanLoc(loc)?"🚐":"🏬"} ${esc(stockLocName(loc))}</p>
+      <div class="stk-edit-ph" id="sePh" onclick="$('seFile').click()">${stkEditPhotoHtml()}</div>
+      <input type="file" id="seFile" accept="image/*" style="display:none" onchange="stkEditPhoto(this)">
+      <div class="field" style="margin-top:12px"><label class="label">Name</label>
+        <input class="input" id="seName" value="${escA(it?it.name:"")}" placeholder="e.g. Faceplate, single gang, white"></div>
+      <div class="stk-2">
+        <div class="field"><label class="label">Comes in packs of</label>
+          <input class="input" id="sePack" type="number" inputmode="numeric" min="1" step="1" value="${p}" oninput="stkEditSync()">
+          <span class="stk-hint">1 if you use it as you buy it</span></div>
+        <div class="field"><label class="label">Price</label>
+          <div class="stk-price"><span>$</span><input class="input" id="sePrice" type="number" inputmode="decimal" min="0" step="0.01" value="${it&&it.price?escA(it.price):""}" placeholder="0.00">
+          <select class="input" id="sePer"><option value="pack"${!it||it.per!=="each"?" selected":""}>per pack</option><option value="each"${it&&it.per==="each"?" selected":""}>each</option></select></div></div>
+      </div>
+      ${it?"":`<label class="label" style="margin-top:12px">How many do you have now?</label>
+      <div class="stk-qrow">
+        <div class="field" id="seStartPacksWrap" style="display:none"><input class="input" id="seStartPacks" type="number" inputmode="numeric" min="0" step="1" value="${startPacks}"><span class="stk-hint" id="sePackLbl">packs</span></div><span class="stk-plus" id="seStartPlus" style="display:none">+</span>
+        <div class="field"><input class="input" id="seStartLoose" type="number" inputmode="numeric" min="0" step="1" value="0"><span class="stk-hint" id="seLooseLbl">pieces</span></div>
+      </div>`}
+      <div class="field" style="margin-top:12px"><label class="label">Email when it gets down to</label>
+        <div class="stk-qrow"><input class="input" id="seWarn" type="number" inputmode="numeric" min="0" step="1" value="${it?stockWarn(it):""}" placeholder="">
+        <span class="stk-hint" id="seWarnLbl">pieces</span></div>
+        <span class="stk-hint">You and the technician get one email when it reaches this, and another when it runs out.</span></div>
+      ${it&&canEditStockItems(loc)?`<button class="btn btn-ghost btn-block stk-del" onclick="deleteStockItem('${id}')">Remove this item</button>`:""}
+    </div>
+    <div class="sheet-foot"><button class="btn btn-ghost" style="flex:1" onclick="${it?`openStockItem('${id}')`:`openStock('${loc}')`}">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" id="seGo" onclick="saveStockItem(${it?`'${id}'`:"null"},'${loc}')">${it?"Save":"＋ Add item"}</button></div>`);
+  stkEditSync(true);
+}
+function stkEditPhotoHtml(){
+  const ph=STK_EDIT_PHOTO;
+  if(!ph)return `<div class="uz-ic">📷</div><div class="uz-t">Add a photo</div><div class="uz-h mono">optional · helps the techs grab the right one</div>`;
+  return `<img src="${escA(ph.localUrl||ph.url)}" alt="">${ph.uploading?`<span class="pv-spin"><span class="inline-spin"></span></span>`:""}<span class="stk-ph-chg">Change</span>`;
+}
+async function stkEditPhoto(input){
+  const f=input.files&&input.files[0]; input.value=""; if(!f)return;
+  const ph=STK_EDIT_PHOTO={file:f,localUrl:URL.createObjectURL(f),url:null,uploading:true};
+  const el=$("sePh"); if(el)el.innerHTML=stkEditPhotoHtml();
+  try{ph.url=await uploadPhoto(f)}catch(e){toast("Photo upload failed: "+(e.message||"network error"),"err");if(STK_EDIT_PHOTO===ph)STK_EDIT_PHOTO=null}
+  ph.uploading=false;
+  const el2=$("sePh"); if(el2)el2.innerHTML=stkEditPhotoHtml();
+}
+function stkEditSync(first){
+  const p=Math.max(1,Math.floor(Number(($("sePack")||{}).value)||1));
+  const w=$("seStartPacksWrap"), pl=$("seStartPlus");
+  if(w){w.style.display=p>1?"":"none";pl.style.display=p>1?"":"none";
+    $("sePackLbl").textContent=`packs of ${p}`;$("seLooseLbl").textContent=p>1?"loose pieces":"pieces";}
+  const wl=$("seWarnLbl"); if(wl)wl.textContent=p>1?`pieces (${p} = one pack)`:"pieces";
+  const wi=$("seWarn"); if(wi&&!wi.value&&!first)wi.placeholder=String(p>1?p:2);
+  if(wi&&first&&!wi.value)wi.placeholder=String(p>1?p:2);
+}
+async function saveStockItem(id,loc){
+  const name=(($("seName")||{}).value||"").trim();
+  if(!name){toast("Give it a name","err");$("seName").focus();return}
+  if(STK_EDIT_PHOTO&&STK_EDIT_PHOTO.uploading){toast("The photo is still uploading","err");return}
+  const pack=Math.max(1,Math.floor(Number($("sePack").value)||1));
+  const priceRaw=($("sePrice").value||"").trim();
+  const price=priceRaw===""?0:Math.max(0,Math.round(Number(priceRaw)*100)/100);
+  if(priceRaw!==""&&!isFinite(Number(priceRaw))){toast("The price is not a number","err");return}
+  const per=pack>1?$("sePer").value:"each";
+  const warnRaw=($("seWarn").value||"").trim();
+  const warn=warnRaw===""?(pack>1?pack:2):Math.max(0,Math.floor(Number(warnRaw)||0));
+  const photo=(STK_EDIT_PHOTO&&STK_EDIT_PHOTO.url)||null;
+  const btn=$("seGo"); if(btn){btn.disabled=true;btn.innerHTML='<span class="inline-spin"></span> Saving…'}
+  const t=now(), rel={};
+  try{
+    if(id){
+      /* Field by field, so the moves on the item are never touched. */
+      Object.assign(rel,{[`items/${id}/name`]:name,[`items/${id}/pack`]:pack,[`items/${id}/price`]:price,
+        [`items/${id}/per`]:per,[`items/${id}/warn`]:warn,[`items/${id}/photo`]:photo,
+        [`items/${id}/updatedAt`]:t,[`items/${id}/updatedBy`]:SESSION.name});
+      await stockWrite(rel);
+      toast("Saved"); stockNotify([id],{why:"edit"}); openStockItem(id);
+    }else{
+      const start=readPiecesInputs(pack,"seStartPacks","seStartLoose");
+      const nid=uid(), mid=uid();
+      rel[`items/${nid}`]={id:nid,loc,name,pack,price,per,warn,photo,qty:0,at:t,by:SESSION.name,updatedAt:t,
+        moves:{[mid]:{d:start,at:t,by:SESSION.name,why:"new"}}};
+      await stockWrite(rel);
+      toast(`Added ${name}`); STK.loc=loc; openStock(loc);
+    }
+  }catch(e){toast(e.message||"Could not save","err");if(btn){btn.disabled=false;btn.textContent=id?"Save":"＋ Add item"}}
+}
+async function deleteStockItem(id){
+  const it=stockItems()[id]; if(!it)return;
+  if(!confirm(`Remove ${it.name} from ${stockLocName(it.loc)}? Tickets it was used on keep their record.`))return;
+  try{await stockWrite({[`items/${id}`]:null});toast("Removed");openStock(it.loc)}
+  catch(e){toast(e.message||"Could not remove","err")}
+}
+
+/* ---- Overwatch: storerooms and who gets the emails ---- */
+function stockSetupHtml(){
+  const techs=Object.keys(MASTER.repairTechnicians||{}).sort((a,b)=>techNameOf(a).localeCompare(techNameOf(b)));
+  const rooms=storeroomIds().map(id=>{
+    const r=stockLocs()[id], on=new Set(storeroomTechIds(id)), n=itemsAt(id).length;
+    return `<div class="stk-room">
+      <div class="stk-room-h"><input class="input" id="srn_${id}" value="${escA(r.name||"")}" onchange="renameStoreroom('${id}',this.value)">
+        <button class="btn btn-ghost btn-sm" onclick="deleteStoreroom('${id}')" title="Delete">🗑</button></div>
+      <div class="stk-room-sub">${n} item${n===1?"":"s"} · technicians who can use it:</div>
+      <div class="stk-techs">${techs.map(t=>`<label class="stk-tech${on.has(t)?" on":""}"><input type="checkbox" ${on.has(t)?"checked":""} onchange="toggleStoreroomTech('${id}','${t}',this.checked)"> ${esc(techNameOf(t))}</label>`).join("")||`<span class="uz-h">No technicians in FindMi yet.</span>`}</div>
+    </div>`;}).join("");
+  const s=stockSettings(), to=(s.to||[]).join(", ");
+  const ow=Object.values(MASTER.admins||{}).filter(a=>a&&a.email&&(a.tier==="overwatch"||!a.tier)).map(a=>a.email);
+  return `<div class="section-label" style="margin-top:4px">Storerooms<span class="ln"></span></div>
+    ${rooms||`<div class="rp-empty">No storerooms yet.</div>`}
+    <div class="stk-add-room"><input class="input" id="srNew" placeholder="New storeroom name, e.g. Dallas shop"><button class="btn btn-primary" onclick="addStoreroom()">＋ Add</button></div>
+    <div class="section-label" style="margin-top:22px">Low and out-of-stock emails<span class="ln"></span></div>
+    <p class="set-hint">When a technician finishes a job and something drops to its warn level, one email goes out; when it runs out, another. The technician gets it too. It goes out again only after the item has been restocked.</p>
+    <div class="field"><label class="label">Send them to</label>
+      <input class="input" id="stTo" value="${escA(to)}" placeholder="${escA(ow.join(", ")||"you@dossaniparadise.com")}">
+      <span class="stk-hint">Comma-separated. Left empty, they go to Overwatch${ow.length?" ("+esc(ow.join(", "))+")":""}.</span></div>
+    <div class="stk-acts"><button class="btn btn-primary" onclick="saveStockSettings()">Save</button>
+      <button class="btn btn-ghost" id="stTest" onclick="stockTestEmail()">✉ Send me a test alert</button></div>
+    <div id="stTestOut" class="set-hint" style="margin-top:8px"></div>`;
+}
+async function addStoreroom(){
+  const name=(($("srNew")||{}).value||"").trim(); if(!name){toast("Name the storeroom","err");return}
+  const id=uid();
+  try{await stockWrite({[`locs/${id}`]:{id,kind:"storage",name,techs:{},at:now(),by:SESSION.name}});toast("Storeroom added");drawInventory()}
+  catch(e){toast(e.message||"Could not add","err")}
+}
+async function renameStoreroom(id,name){
+  name=String(name||"").trim(); if(!name){toast("A storeroom needs a name","err");drawInventory();return}
+  try{await stockWrite({[`locs/${id}/name`]:name});toast("Renamed")}catch(e){toast(e.message||"Could not rename","err")}
+}
+async function toggleStoreroomTech(id,techId,on){
+  try{await stockWrite({[`locs/${id}/techs/${techId}`]:on?true:null});drawInventory()}
+  catch(e){toast(e.message||"Could not save","err");drawInventory()}
+}
+async function deleteStoreroom(id){
+  const n=itemsAt(id).length;
+  if(!confirm(`Delete ${stockLocName(id)}${n?` and the ${n} item${n===1?"":"s"} in it`:""}? Tickets keep their record of what was used.`))return;
+  const rel={[`locs/${id}`]:null}; itemsAt(id).forEach(it=>{rel[`items/${it.id}`]=null});
+  try{await stockWrite(rel);toast("Deleted");STK.loc="__setup";drawInventory()}catch(e){toast(e.message||"Could not delete","err")}
+}
+async function saveStockSettings(){
+  const raw=(($("stTo")||{}).value||"");
+  const list=[...new Set(raw.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
+  const bad=list.filter(e=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+  if(bad.length){toast("Not an email address: "+bad.join(", "),"err");return}
+  try{await stockWrite({"settings/to":list,"settings/updatedAt":now(),"settings/updatedBy":SESSION.name});toast("Saved")}
+  catch(e){toast(e.message||"Could not save","err")}
+}
+/* Proves the whole path — this app, the Vercel function, Postmark — in one
+   press, and says plainly which part is missing if it does not arrive. */
+async function stockTestEmail(){
+  const out=$("stTestOut"), btn=$("stTest");
+  const me=((REAL_SESSION||SESSION).email||"").toLowerCase();
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="inline-spin"></span> Sending…'}
+  try{
+    const r=await fetchWithTimeout(STOCK_URL,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({secret:NOTIFY_SECRET,test:true,to:me,actorName:SESSION.name})},20000);
+    let j={}; try{j=await r.json()}catch(e){}
+    if(r.status===404)out.innerHTML=`<b style="color:var(--red)">The alert function is not deployed yet.</b> Add <span class="mono">api/stock.js</span> to the fixmi-notify project on Vercel and redeploy.`;
+    else if(!r.ok||j.error)out.innerHTML=`<b style="color:var(--red)">Not sent:</b> ${esc(j.error||("HTTP "+r.status))}`;
+    else out.innerHTML=j.sent?`✓ Sent to <b>${esc((j.to||[]).join(", "))}</b>${j.testMode?" (test mode is on in Settings → Email)":""}. Check your inbox.`
+      :`Not sent: ${esc(j.reason||"no reason given")}`;
+  }catch(e){out.innerHTML=`<b style="color:var(--red)">Could not reach the alert function.</b> ${esc(e.message||"")} — it may not be deployed yet.`}
+  if(btn){btn.disabled=false;btn.textContent="✉ Send me a test alert"}
+}
+
+/* ============================================================ CONSUMABLES AT FINISH
+   A technician finishing a job is asked what they used. Three ways to answer:
+   pick from the Van list, pick from the Storage list (only the storerooms they
+   are ticked against), or No. They cannot finish without answering — but
+   answering is one tap for "No", and one tap per item otherwise: picking adds
+   a row at 1, the + adds more, picking the same item again adds one too.
+   Something that is not on either list can be typed in by hand; it goes on
+   the ticket and changes no count. */
+let FIN_CONS=null;           // {tid, attempt, none, lines:[{k,item,loc,name,qty,price,manual}]}
+function consNeeded(){return !!SESSION&&SESSION.role==="tech"}
+function consState(tid){
+  if(!FIN_CONS||FIN_CONS.tid!==tid)FIN_CONS={tid,attempt:uid(),none:false,lines:[]};
+  return FIN_CONS;
+}
+function consOptions(locs){
+  return locs.map(loc=>{
+    const its=itemsAt(loc); if(!its.length)return "";
+    const opts=its.map(it=>{const n=Math.max(0,stockCount(it));
+      return `<option value="${it.id}">${esc(it.name)} — ${n?`${n} left`:"out"}</option>`}).join("");
+    return locs.length>1||!isVanLoc(loc)?`<optgroup label="${escA(stockLocName(loc))}">${opts}</optgroup>`:opts;
+  }).join("");
+}
+function consSectionHtml(tid){
+  const c=consState(tid);
+  const van=vanLocId(SESSION.refId), rooms=myStockLocs().filter(l=>!isVanLoc(l));
+  const vanN=itemsAt(van).length, roomN=rooms.reduce((s,l)=>s+itemsAt(l).length,0);
+  return `<div class="field cons" id="finCons" style="margin-top:16px">
+    <label class="label">Did you use any consumables? <span class="cons-req">required</span></label>
+    <div class="cons-pick">
+      <select class="input" id="consVan" onchange="consPick(this)" ${vanN?"":"disabled"}>
+        <option value="">Van</option>${consOptions([van])}</select>
+      <select class="input" id="consSto" onchange="consPick(this)" ${roomN?"":"disabled"} title="${rooms.length?(roomN?"":"Your storerooms are empty"):"No storeroom is assigned to you"}">
+        <option value="">Storage</option>${consOptions(rooms)}</select>
+      <button type="button" class="btn ${c.none?"btn-primary":"btn-ghost"} cons-no" id="consNo" onclick="consNone()">${c.none?"✓ No":"No"}</button>
+    </div>
+    <div id="consLines">${consLinesHtml()}</div>
+    <button type="button" class="in-link cons-hand" onclick="consManual()">＋ Type one in by hand</button>
+  </div>`;
+}
+function consLinesHtml(){
+  const c=FIN_CONS; if(!c||!c.lines.length)return "";
+  return c.lines.map((l,i)=>{
+    const it=l.item?stockItems()[l.item]:null;
+    const p=it?stockPack(it):1;
+    let sub;
+    if(l.manual)sub=`<span class="cons-cost"><span>$</span><input class="input cons-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="price" value="${l.price!=null&&l.price!==""?escA(l.price):""}" oninput="consSetPrice(${i},this.value)"><span>each · optional</span></span>`;
+    else if(it){
+      const left=stockCount(it)-l.qty;
+      sub=`<span class="cons-sub">${esc(stockLocShort(l.loc))}${p>1?` · pack of ${p}`:""} · ${left>=0?`${left} left after this`:`<b class="stk-out">count says only ${Math.max(0,stockCount(it))}</b>`}</span>`;
+    }else sub=`<span class="cons-sub">no longer in the list</span>`;
+    const pk=p>1?`<button type="button" class="cons-pk" onclick="consStep(${i},${p})" title="Add a whole pack">+${p}</button>`:"";
+    return `<div class="cons-line">
+      <div class="cons-top">${l.manual?`<input class="input cons-name" placeholder="What did you use?" value="${escA(l.name)}" oninput="consSetName(${i},this.value)">`:`<span class="cons-nm">${esc(l.name)}</span>`}
+        <button type="button" class="cons-x" onclick="consRemove(${i})" aria-label="Remove">✕</button></div>
+      <div class="cons-bot">${sub}
+        <div class="cons-step">${pk}<button type="button" onclick="consStep(${i},-1)" aria-label="One fewer">−</button><span class="mono">${l.qty}</span><button type="button" onclick="consStep(${i},1)" aria-label="One more">+</button></div></div>
+    </div>`;}).join("");
+}
+function consRepaint(){
+  const el=$("consLines"); if(el)el.innerHTML=consLinesHtml();
+  const no=$("consNo"); if(no){no.className=`btn ${FIN_CONS&&FIN_CONS.none?"btn-primary":"btn-ghost"} cons-no`;no.textContent=FIN_CONS&&FIN_CONS.none?"✓ No":"No"}
+  const box=$("finCons"); if(box&&FIN_CONS&&(FIN_CONS.none||FIN_CONS.lines.length))box.classList.remove("cons-need");
+}
+function consPick(sel){
+  const id=sel.value; sel.value=""; if(!id||!FIN_CONS)return;
+  const it=stockItems()[id]; if(!it)return;
+  FIN_CONS.none=false;
+  const have=FIN_CONS.lines.find(l=>l.item===id);
+  if(have)have.qty+=1;
+  else FIN_CONS.lines.push({k:uid(),item:id,loc:it.loc,name:it.name,qty:1,manual:false});
+  consRepaint();
+}
+function consStep(i,d){
+  const l=FIN_CONS&&FIN_CONS.lines[i]; if(!l)return;
+  l.qty=Math.max(1,l.qty+d); consRepaint();
+}
+function consRemove(i){if(!FIN_CONS)return;FIN_CONS.lines.splice(i,1);consRepaint()}
+function consNone(){
+  if(!FIN_CONS)return;
+  if(FIN_CONS.none){FIN_CONS.none=false;consRepaint();return}
+  if(FIN_CONS.lines.length&&!confirm(`Take off the ${FIN_CONS.lines.length} item${FIN_CONS.lines.length===1?"":"s"} you added?`))return;
+  FIN_CONS.lines=[]; FIN_CONS.none=true; consRepaint();
+}
+function consManual(){
+  if(!FIN_CONS)return;
+  FIN_CONS.none=false;
+  FIN_CONS.lines.push({k:uid(),item:null,loc:null,name:"",qty:1,price:"",manual:true});
+  consRepaint();
+  const ins=document.querySelectorAll("#consLines .cons-name"); if(ins.length)ins[ins.length-1].focus();
+}
+function consSetName(i,v){const l=FIN_CONS&&FIN_CONS.lines[i]; if(l)l.name=v}
+function consSetPrice(i,v){const l=FIN_CONS&&FIN_CONS.lines[i]; if(l)l.price=v}
+/* null = fine to go on; otherwise what is missing. */
+function consProblem(tid){
+  if(!consNeeded())return null;
+  const c=consState(tid);
+  if(!c.none&&!c.lines.length)return "Did you use any consumables? Pick them, or tap No.";
+  if(c.lines.some(l=>l.manual&&!String(l.name||"").trim()))return "Type a name for the item you added by hand, or remove it.";
+  return null;
+}
+function consFlag(msg){
+  toast(msg,"err");
+  const box=$("finCons"); if(box){box.classList.add("cons-need");box.scrollIntoView({block:"center",behavior:"smooth"})}
+}
+/* What goes on the ticket, and the moves that take it off the counts. The
+   move keys come from this finish attempt, so pressing the button twice (or
+   a retry after a dropped connection) writes the same records, not double. */
+function consBuild(tid){
+  const c=FIN_CONS; if(!consNeeded()||!c||c.tid!==tid)return null;
+  const at=now(), by=SESSION.name, t=TICKETS[tid]||{};
+  const lines=[], rel={}, touched=[];
+  c.lines.forEach((l,i)=>{
+    const it=l.item?stockItems()[l.item]:null;
+    if(l.manual||!it){
+      const unit=Math.max(0,Number(l.price)||0);
+      lines.push({k:c.attempt+"_"+i,name:String(l.name||"").trim()||"Item",qty:l.qty,manual:true,
+        unit,cost:Math.round(unit*l.qty*100)/100,at,by,techId:SESSION.refId});
+      return;
+    }
+    const unit=stockUnitCost(it), have=Math.max(0,stockCount(it));
+    const take=Math.min(l.qty,have);                       // the count never goes below zero
+    const mk=c.attempt+"_"+i;
+    rel[`items/${it.id}/moves/${mk}`]={d:-take,at,by,why:"used",t:tid,s:t.shortId||"",...(take<l.qty?{w:l.qty}:{})};
+    rel[`items/${it.id}/updatedAt`]=at;
+    touched.push(it.id);
+    lines.push({k:mk,item:it.id,loc:it.loc,locName:stockLocName(it.loc).replace(/^My van$/,`${SESSION.name}'s van`),
+      name:it.name,qty:l.qty,pack:stockPack(it),unit:Math.round(unit*10000)/10000,
+      cost:Math.round(unit*l.qty*100)/100,at,by,techId:SESSION.refId});
+  });
+  const prev=arr_(t.consumables).filter(x=>!lines.some(l=>l.k===x.k));
+  return {patch:{consumables:[...prev,...lines],consumablesNone:!!c.none&&!prev.length,
+      consumablesAt:at,consumablesBy:by},rel,touched,lines};
+}
+/* The ticket's own record of what was used. */
+function consCost(t){return arr_(t&&t.consumables).reduce((s,l)=>s+(Number(l&&l.cost)||0),0)}
+function consBlockHtml(t){
+  const lines=arr_(t.consumables);
+  if(!lines.length)return t.consumablesNone?`<div class="detail-row"><span class="k">Consumables</span><span class="v" style="color:var(--ink-dim)">None used${t.consumablesBy?" · "+esc(t.consumablesBy):""}</span></div>`:"";
+  const showCost=SESSION&&SESSION.role==="admin";
+  const total=consCost(t);
+  return `<div class="close-note cons-box"><b>Consumables used${t.consumablesBy?" — "+esc(t.consumablesBy):""}${t.consumablesAt?" · "+fmtDateShort(t.consumablesAt):""}</b>
+    ${t.consumablesNotCounted?`<div class="stk-short" style="margin-bottom:4px">⚠ These were not taken off the inventory counts — the database refused the update. Correct the counts by hand.</div>`:""}
+    ${lines.map(l=>`<div class="cons-row"><span>${l.qty} × ${esc(l.name)} <i>${l.manual?"typed in":esc(l.locName||"")}</i></span>${showCost&&l.cost?`<span class="mono">${fmtMoney(l.cost)}</span>`:""}</div>`).join("")}
+    ${showCost&&total?`<div class="cons-row cons-tot"><span>Total</span><span class="mono">${fmtMoney(total)}</span></div>`:""}
+  </div>`;
+}
+
+
 /* ============================================================ VENDOR COVERAGE MAP (overwatch)
    Every third-party vendor with a service area drawn as a dot (their base) plus
    a translucent circle (their radius), over the same tiles as the zone map.
@@ -10219,7 +10980,7 @@ function crMakeCluster(tix){
     first:ts[0]||0, last:ts[ts.length-1]||0,
     gap:crMedianGapDays(tix),
     reopened:tix.filter(t=>Number(t.reopenCount)>0).length,
-    cost:tix.reduce((sum,t)=>sum+(typeof ticketCost==="function"?(ticketCost(t._id||t.id)||0):0),0),
+    cost:tix.reduce((sum,t)=>sum+(typeof ticketCost==="function"?(ticketCost(t._id||t.id)||0):0)+consCost(t),0),
   };
 }
 /* One store, one thing, more than once. */
@@ -11357,11 +12118,21 @@ function inBarRow(i,g,pct,val,segs){
    are left out. */
 function inSpendLinks(){
   const since=now()-IN.days*86400000;
-  return Object.values(costLinks()).filter(l=>l&&l.ticketId&&!l.skip&&(Number(l.amount)||0)!==0).map(l=>({
+  const inv=Object.values(costLinks()).filter(l=>l&&l.ticketId&&!l.skip&&(Number(l.amount)||0)!==0).map(l=>({
     l, amt:Number(l.amount)||0,
     at:inTs(l.inv&&l.inv.createdAt)||inTs(l.at),
     t:inTicket(l.ticketId)||{_id:l.ticketId,storeId:l.storeId,_missing:true}
   })).filter(x=>x.at>=since);
+  /* Consumables a technician logged at Finish are spend too. They are counted
+     by when they were used, and "Paid to" files them under one heading so
+     they never pass for a vendor invoice. */
+  const cons=[];
+  inAllTickets().forEach(t=>arr_(t.consumables).forEach(c=>{
+    const amt=Number(c&&c.cost)||0, at=Number(c&&c.at)||Number(t.consumablesAt)||0;
+    if(amt>0&&at>=since)cons.push({l:{ticketId:t._id,storeId:t.storeId,amount:amt,consumable:true,
+      inv:{vendor:"Consumables (van & storage)",createdAt:at}},amt,at,t});
+  }));
+  return inv.concat(cons);
 }
 function inSpendGroups(links,dim){
   const by={};
@@ -11393,7 +12164,7 @@ function inSpendBody(){
     ${inKpis([[inMoney0(total),"matched spend"],[String(vals.length),"jobs with a cost"],
               [vals.length?inMoney0(total/vals.length):"—","average per job"],[vals.length?inMoney0(median(vals)):"—","median per job"]])}
     <div class="in-note${cover<50&&closedIn.length?" warn":""}"><b>${costed} of ${closedIn.length}</b> tickets closed in this window have an invoice matched${closedIn.length?` (${cover}%)`:""}.
-      Spend here is only what has been matched in Job Costs, so it is a floor, not the full bill.
+      Spend here is what has been matched in Job Costs plus consumables technicians logged when finishing, so it is a floor, not the full bill.
       <button type="button" class="in-link" onclick="openJobCosts()">Match more invoices ›</button></div>`;
   if(!links.length)return head+`<div class="rp-empty">No matched invoices are dated inside this window.</div>`;
   const list=IN_GROUPS=inSpendGroups(links,IN.sDim);
