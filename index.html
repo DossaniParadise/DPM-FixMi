@@ -917,7 +917,7 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .num-row{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
 .num-row .num-arrow{color:var(--ink-dim)}
 .num-row .num-store{margin-left:auto;color:var(--ink-dim);text-align:right}
-.num-warn{margin-top:8px;padding:9px 11px;border-radius:9px;background:rgba(220,38,38,.08);color:var(--red,#dc2626);font-size:13px}
+.num-warn{margin-top:8px;padding:9px 11px;border-radius:9px;background:rgba(220,38,38,.08);color:var(--red);font-size:13px}
 .va-group{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
   color:var(--ink-mid);margin:12px 2px 6px}
 .va-row{margin-bottom:6px}
@@ -1713,9 +1713,13 @@ window.addEventListener("storage",e=>{
   if(e.key===THEME_KEY && e.newValue) applyTheme(e.newValue==="dark"?"dark":"light",false);
 });
 const APP_WRITE_PASSWORD = "rm123"; // must match ROLES.MAINTENANCE on the API
+/* Photo storage. Filestack (the paid account PayMi already uses) is tried
+   first; imgbb is only the backup for when Filestack can't be reached. */
+const FILESTACK_API_KEY = "Afe1LdETdKFIBOgrA4TgLz";
+const FILESTACK_SDK_URL = "https://static.filestackapi.com/filestack-js/3.x.x/filestack.min.js";
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.84";
+const APP_VERSION = "9.85";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -3769,7 +3773,8 @@ function checkAppVersion(){
    attempt count. */
 (function(){ const t=updTry(); if(t&&cmpVer(APP_VERSION,t.v)>=0) updSave(null); })();
 
-/* ============================================================ IMGBB */
+/* ============================================================ PHOTO UPLOADS
+   Filestack first, imgbb as the backup. */
 // Hard timeout on every network call so a stalled connection can never hang the
 // app forever (the #1 cause of "stuck / won't load" on a tech's phone).
 function fetchWithTimeout(url,opts={},ms=30000){
@@ -3803,28 +3808,148 @@ function compressImage(file,maxDim=1600,quality=0.7){
     img.src=url;
   });
 }
-// Upload one photo with compression, a timeout, and a couple of retries on
-// flaky networks. Throws only after all attempts fail.
+/* ---- Filestack ----------------------------------------------------------
+   The library is only needed when someone adds a photo, so it is pulled on
+   demand (like SheetJS) and never slows a normal load. It is used headless —
+   client.upload(), not the picker — so every photo button, paste and preview
+   in FixMi looks exactly as it did. */
+let _fsClient=null, _fsLoading=null;
+function ensureFilestack(){
+  if(_fsClient)return Promise.resolve(_fsClient);
+  if(_fsLoading)return _fsLoading;
+  _fsLoading=new Promise((res,rej)=>{
+    const init=()=>{
+      try{ _fsClient=window.filestack.init(FILESTACK_API_KEY); res(_fsClient); }
+      catch(e){ rej(e); }
+    };
+    if(window.filestack){ init(); return; }
+    const sc=document.createElement("script");
+    sc.src=FILESTACK_SDK_URL;
+    const t=setTimeout(()=>rej(new Error("Filestack library took too long to load")),15000);
+    sc.onload=()=>{ clearTimeout(t); window.filestack?init():rej(new Error("Filestack library didn't start")); };
+    sc.onerror=()=>{ clearTimeout(t); rej(new Error("Filestack library couldn't load")); };
+    document.head.appendChild(sc);
+  }).catch(e=>{ _fsLoading=null; throw e; });   // a later photo may try loading again
+  return _fsLoading;
+}
+/* Photos land in /fixmi/ in the Filestack storage, next to PayMi's /invoices/. */
+async function uploadToFilestack(file,ms=40000){
+  const client=await ensureFilestack();
+  const token={};
+  const timer=setTimeout(()=>{ try{token.cancel()}catch(e){} },ms);
+  try{
+    const r=await client.upload(file,{retry:1,timeout:ms},{location:"s3",path:"/fixmi/"},token);
+    if(!r||!r.url)throw new Error("Filestack returned no link");
+    return r.url;
+  }catch(e){
+    if(e&&e.status==="Failed")throw new Error("Filestack upload failed");
+    throw (e instanceof Error)?e:new Error("Filestack upload failed");
+  }finally{ clearTimeout(timer); }
+}
+/* ---- imgbb (backup) ---------------------------------------------------- */
+async function uploadToImgbb(file,ms=40000){
+  const fd=new FormData();fd.append("image",file);
+  const r=await fetchWithTimeout(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`,{method:"POST",body:fd},ms);
+  const j=await r.json();
+  if(!j.success)throw new Error(j.error?.message||"imgbb upload failed");
+  return j.data.url;
+}
+/* What happened to the last photo, for the check in Settings. */
+let PHOTO_LAST=null;        // {via:"filestack"|"imgbb", at, fsErr?}
+/* When Filestack fails a whole photo but imgbb takes it, Filestack is the
+   problem (a blocked site, a used-up quota), not the phone's signal. Skip it
+   for a few minutes so a tech isn't kept waiting on every photo. */
+let FS_SKIP_UNTIL=0;
+const FS_SKIP_MS=5*60*1000;
+
+// Upload one photo: compress, then Filestack (2 tries), then imgbb (2 tries).
+// Throws only after every attempt has failed.
 let _uploadsInFlight=0;
 async function uploadPhoto(file){
   _uploadsInFlight++;
   try{
     const small=await compressImage(file);
-    let lastErr;
-    for(let attempt=0;attempt<3;attempt++){
+    const pause=n=>new Promise(res=>setTimeout(res,800*n));
+    let fsErr=null, lastErr=null;
+    if(Date.now()>=FS_SKIP_UNTIL){
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          const url=await uploadToFilestack(small);
+          PHOTO_LAST={via:"filestack",at:Date.now()};
+          return url;
+        }catch(e){
+          fsErr=e;
+          if(/library/i.test(e.message||""))break;      // no library, no point retrying
+          if(attempt<1)await pause(attempt+1);
+        }
+      }
+      console.warn("[fixmi] Filestack upload failed, trying imgbb:",fsErr);
+    }
+    for(let attempt=0;attempt<2;attempt++){
       try{
-        const fd=new FormData();fd.append("image",small);
-        const r=await fetchWithTimeout(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`,{method:"POST",body:fd},40000);
-        const j=await r.json();
-        if(!j.success)throw new Error(j.error?.message||"Photo upload failed");
-        return j.data.url;
+        const url=await uploadToImgbb(small);
+        if(fsErr)FS_SKIP_UNTIL=Date.now()+FS_SKIP_MS;
+        PHOTO_LAST={via:"imgbb",at:Date.now(),fsErr:fsErr?String(fsErr.message||fsErr):(Date.now()<FS_SKIP_UNTIL?"skipped — failed a few minutes ago":"")};
+        return url;
       }catch(e){
         lastErr=e;
-        if(attempt<2) await new Promise(res=>setTimeout(res,800*(attempt+1))); // backoff then retry
+        if(attempt<1)await pause(attempt+1);
       }
     }
-    throw lastErr||new Error("Photo upload failed");
+    throw new Error((lastErr&&lastErr.message)||"Photo upload failed");
   }finally{ _uploadsInFlight=Math.max(0,_uploadsInFlight-1); }
+}
+
+/* ---- Settings → App → Photo uploads ------------------------------------ */
+let PHOTO_TEST_LAST=null;
+function photoStatusHtml(){
+  const kv=(k,v)=>`<div class="set-kv"><span>${k}</span><span class="mono">${v}</span></div>`;
+  let last="No photo uploaded on this device yet";
+  if(PHOTO_LAST){
+    const t=new Date(PHOTO_LAST.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+    last=(PHOTO_LAST.via==="filestack"?"Filestack":"imgbb (backup)")+" · "+t;
+  }
+  let rows=kv("Last photo went to",esc(last));
+  if(PHOTO_LAST&&PHOTO_LAST.via==="imgbb"&&PHOTO_LAST.fsErr)rows+=kv("Why not Filestack",esc(PHOTO_LAST.fsErr));
+  if(Date.now()<FS_SKIP_UNTIL)rows+=kv("Filestack",esc("paused until "+new Date(FS_SKIP_UNTIL).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+" — photos use imgbb"));
+  return rows;
+}
+function photoTestHtml(r){
+  const line=(name,x)=>`<div class="set-kv"><span>${name}</span><span class="mono" style="color:${x.ok?"var(--green)":"var(--red)"}">${
+    x.ok?`✓ worked · ${(x.ms/1000).toFixed(1)}s · <a href="${escA(x.url)}" target="_blank" rel="noopener">view</a>`
+        :"✗ "+esc(x.err||"failed")}</span></div>`;
+  const when=new Date(r.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  let verdict;
+  if(r.fs.ok)verdict="Photos are going to Filestack as they should.";
+  else if(r.ib.ok)verdict="Filestack isn't working from here, so photos are falling back to imgbb. Check the Filestack dashboard: this site ("+location.host+") must be allowed, and the plan must have uploads left.";
+  else verdict="Neither service worked from this device. Check the internet connection, then try again.";
+  return `<div style="margin-top:10px">${line("Filestack",r.fs)}${line("imgbb (backup)",r.ib)}
+    <p class="set-hint" style="margin-top:6px">${esc(verdict)} <span style="opacity:.7">(${esc(when)})</span></p></div>`;
+}
+function photoTestImage(){
+  return new Promise(res=>{
+    const c=document.createElement("canvas");c.width=160;c.height=60;
+    const g=c.getContext("2d");
+    g.fillStyle="#1d76bb";g.fillRect(0,0,160,60);
+    g.fillStyle="#fff";g.font="bold 16px sans-serif";g.fillText("FixMi upload test",10,26);
+    g.font="12px sans-serif";g.fillText(new Date().toLocaleString(),10,46);
+    c.toBlob(b=>res(new File([b],"fixmi-upload-test.png",{type:"image/png"})),"image/png");
+  });
+}
+async function runPhotoTest(){
+  const btn=$("phTestBtn"), out=$("phOut");
+  if(btn){btn.disabled=true;btn.textContent="Testing…";}
+  if(out)out.innerHTML=`<p class="set-hint" style="margin-top:10px"><span class="inline-spin"></span> Sending a test image to Filestack and imgbb…</p>`;
+  const img=await photoTestImage();
+  const time=async fn=>{const t0=Date.now();
+    try{const url=await fn();return {ok:true,url,ms:Date.now()-t0}}
+    catch(e){return {ok:false,err:String((e&&e.message)||e||"failed"),ms:Date.now()-t0}}};
+  const [fs,ib]=await Promise.all([time(()=>uploadToFilestack(img,30000)),time(()=>uploadToImgbb(img,30000))]);
+  if(fs.ok)FS_SKIP_UNTIL=0;              // Filestack works again: stop skipping it
+  PHOTO_TEST_LAST={at:Date.now(),fs,ib};
+  if($("phOut"))$("phOut").innerHTML=photoTestHtml(PHOTO_TEST_LAST);
+  if($("phStatus"))$("phStatus").innerHTML=photoStatusHtml();
+  const b=$("phTestBtn"); if(b){b.disabled=false;b.textContent="📷 Test photo uploads";}
 }
 
 /* ============================================================ HELPERS */
@@ -7508,7 +7633,7 @@ function renderComments(t){
     </div>`).join("");
 }
 /* ---- comment photos ----
-   Same pipeline as ticket photos (compress → imgbb → URL). The URLs are stored
+   Same pipeline as ticket photos (compress → Filestack, imgbb backup → URL). The URLs are stored
    as `photos:[...]` ON the comment object itself, inside the ticket's
    `comments` array — so they live in the ticket schema and travel with the
    ticket, exactly like the ticket-level photos array. Upload starts as soon as
@@ -11856,7 +11981,8 @@ function candCard(inv,c,idx){
 function invFileView(inv){
   if(!inv.fileUrl)return `<div class="jc-pdf-empty"><div style="font-size:30px;opacity:.4">📄</div>No file attached to this invoice in PayMi.</div>`;
   const ext=String(inv.fileName||inv.fileUrl).split("?")[0].split(".").pop().toLowerCase();
-  if(["png","jpg","jpeg","gif","webp","bmp"].includes(ext))
+  const isImg=inv.fileType?/^image\//i.test(inv.fileType):["png","jpg","jpeg","gif","webp","bmp","heic","heif"].includes(ext);
+  if(isImg)
     return `<div class="jc-pdf-img"><img src="${escA(inv.fileUrl)}" alt="Invoice"></div>`;
   return `<iframe src="${escA(inv.fileUrl)}#toolbar=0&navpanes=0" title="Invoice"></iframe>`;
 }
@@ -13315,6 +13441,11 @@ On Thu, Sep 25, 2026 at 9:14 AM FixMi <maintenance@dossaniparadise.com> wrote:
         <span><b>On by default</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Anyone not ticked below follows this \u2014 including people added to FindMi later.</span></span>
       </label>
       <div id="vaRows">${vendorAccessRows()}</div>
+      <div class="section-label" style="margin-top:22px">Photo uploads<span class="ln"></span></div>
+      <p class="set-hint">Photos go to Filestack first; imgbb is the backup if Filestack can't be reached. The test sends a tiny image to each and reports back.</p>
+      <div id="phStatus">${photoStatusHtml()}</div>
+      <button class="btn btn-ghost btn-block" id="phTestBtn" onclick="runPhotoTest()">📷 Test photo uploads</button>
+      <div id="phOut">${PHOTO_TEST_LAST?photoTestHtml(PHOTO_TEST_LAST):""}</div>
       <div class="section-label" style="margin-top:22px">This build<span class="ln"></span></div>
       <div class="set-kv"><span>App version</span><span class="mono">v${esc(APP_VERSION)}</span></div>
       <div class="set-kv"><span>Newest FixMi seen</span><span class="mono">v${esc(publishedVersion()||"—")}</span></div>
