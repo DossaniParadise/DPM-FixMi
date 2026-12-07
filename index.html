@@ -850,6 +850,10 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .stk-chip.low{background:var(--pri-u-bg);color:var(--pri-u-fg);border:1px solid var(--pri-u-line)}
 .stk-chip.out{background:var(--pri-e-bg);color:var(--pri-e-fg);border:1px solid var(--pri-e-line)}
 .stk-hero{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+.stk-big-btn{position:relative;flex-shrink:0;padding:0;border:0;background:none;cursor:pointer;border-radius:12px;line-height:0;font:inherit;color:inherit}
+.stk-big-btn .stk-ph-chg{left:4px;right:4px;bottom:4px;text-align:center;line-height:1.35}
+.stk-big-btn .pv-spin{position:absolute;inset:0;display:grid;place-items:center;background:var(--veil);border-radius:12px}
+.stk-edit-ph .pv-spin{position:absolute;inset:0;display:grid;place-items:center;background:var(--veil)}
 .stk-big{width:96px;height:96px;border-radius:12px;object-fit:cover;flex-shrink:0;border:1px solid var(--line);background:var(--panel-2);font-size:34px}
 .stk-where{font-size:12.5px;color:var(--ink-dim)}
 .stk-count{font-family:var(--disp);font-weight:900;font-size:34px;line-height:1.1;margin:2px 0}
@@ -1719,7 +1723,7 @@ const FILESTACK_API_KEY = "Afe1LdETdKFIBOgrA4TgLz";
 const FILESTACK_SDK_URL = "https://static.filestackapi.com/filestack-js/3.x.x/filestack.min.js";
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.85";
+const APP_VERSION = "9.86";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -7675,6 +7679,7 @@ function photoTargetOnScreen(){
   if($("cmtPreview")) return {add:addCommentFiles,what:"your comment",    cap:5};
   if($("finPreview")) return {add:addFinishFiles, what:"the finish notes",cap:5};
   if($("ePreview"))   return {add:addEditFiles,   what:"this ticket",     cap:8};
+  if($("sePh")||$("siPh")) return {add:stkPasteFiles,what:"this item",   cap:1};
   return null;
 }
 document.addEventListener("paste",async e=>{
@@ -9605,10 +9610,18 @@ function myStockLocs(){
   return [];
 }
 function canSeeStock(){return !!SESSION&&(SESSION.role==="tech"||SESSION.role==="admin")}
-/* Add, rename, re-photo, re-price and delete items: Overwatch anywhere; a
-   technician in their own van. Restock and recount: also a technician in a
-   storeroom they are ticked against. Storerooms themselves: Overwatch. */
+/* Add, rename, re-photo, re-price, restock and recount items: Overwatch
+   anywhere; a technician in their own van AND in every storeroom they are
+   ticked against. Removing an item: Overwatch anywhere, a technician only in
+   their own van — a shared storeroom's list is not one tech's to shrink.
+   Storerooms themselves: Overwatch. Every change a technician makes still
+   goes into the summary email to Overwatch. */
 function canEditStockItems(loc){
+  if(!SESSION||!loc)return false;
+  if(SESSION.role==="admin")return true;
+  return SESSION.role==="tech"&&myStockLocs().includes(loc);
+}
+function canRemoveStockItem(loc){
   if(!SESSION)return false;
   if(SESSION.role==="admin")return true;
   return SESSION.role==="tech"&&loc===vanLocId(SESSION.refId);
@@ -9754,9 +9767,11 @@ function stockListHtml(loc,list){
 }
 
 /* ---- one item ---- */
+let STK_VIEW_ID=null;       // the item whose page is open, for a pasted photo
 function openStockItem(id){
   STK_ACTIVE=true;
   const it=stockItems()[id]; if(!it){toast("That item is gone","err");drawInventory();return}
+  STK_VIEW_ID=id;
   const n=stockCount(it), st=stockState(it), p=stockPack(it), loc=it.loc;
   const moves=stockMoves(it).slice(0,25);
   const mv=m=>{
@@ -9770,7 +9785,10 @@ function openStockItem(id){
       <h2>${esc(it.name||"Item")}</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
     <div class="sheet-body">
       <div class="stk-hero">
-        ${stockThumb(it,"stk-big")}
+        ${canEditStockItems(loc)?`<button type="button" class="stk-big-btn" id="siPh" onclick="$('siFile').click()" title="${it.photo?"Change the photo":"Add a photo"}">
+            ${stockThumb(it,"stk-big")}<span class="stk-ph-chg">${it.photo?"Change":"📷 Add photo"}</span></button>
+          <input type="file" id="siFile" accept="image/*" style="display:none" onchange="stkQuickPhoto('${id}',this)">`
+          :stockThumb(it,"stk-big")}
         <div><div class="stk-where">${isVanLoc(loc)?"🚐":"🏬"} ${esc(stockLocName(loc))}</div>
           <div class="stk-count ${st}">${Math.max(0,n)}<small>${p>1?` pieces · ${esc(stockQtyText(it,n))}`:" on hand"}</small></div>
           ${st!=="ok"?`<span class="stk-chip ${st}">${st==="out"?"OUT OF STOCK":"RUNNING LOW"}</span>`:""}
@@ -9842,7 +9860,7 @@ function openStockItemEdit(id,loc){
   STK_ACTIVE=true;
   const it=id?stockItems()[id]:null;
   loc=it?it.loc:loc;
-  if(!canEditStockItems(loc)){toast("Only Overwatch can add or change items here","err");return}
+  if(!canEditStockItems(loc)){toast("You can change items in your van and in storerooms you're assigned to","err");return}
   STK_EDIT_PHOTO=it&&it.photo?{url:it.photo,localUrl:it.photo}:null;
   const p=it?stockPack(it):1;
   const startPacks=0;
@@ -9871,7 +9889,7 @@ function openStockItemEdit(id,loc){
         <div class="stk-qrow"><input class="input" id="seWarn" type="number" inputmode="numeric" min="0" step="1" value="${it?stockWarn(it):""}" placeholder="">
         <span class="stk-hint" id="seWarnLbl">pieces</span></div>
         <span class="stk-hint">You and the technician get one email when it reaches this, and another when it runs out.</span></div>
-      ${it&&canEditStockItems(loc)?`<button class="btn btn-ghost btn-block stk-del" onclick="deleteStockItem('${id}')">Remove this item</button>`:""}
+      ${it&&canRemoveStockItem(loc)?`<button class="btn btn-ghost btn-block stk-del" onclick="deleteStockItem('${id}')">Remove this item</button>`:""}
     </div>
     <div class="sheet-foot"><button class="btn btn-ghost" style="flex:1" onclick="${it?`openStockItem('${id}')`:`openStock('${loc}')`}">Cancel</button>
       <button class="btn btn-primary" style="flex:2" id="seGo" onclick="saveStockItem(${it?`'${id}'`:"null"},'${loc}')">${it?"Save":"＋ Add item"}</button></div>`);
@@ -9884,6 +9902,34 @@ function stkEditPhotoHtml(){
 }
 async function stkEditPhoto(input){
   const f=input.files&&input.files[0]; input.value=""; if(!f)return;
+  return stkEditPhotoFile(f);
+}
+/* A photo straight from the item's page: tap the picture, take or pick one,
+   and it is saved — no Edit details, no Save button. */
+async function stkQuickPhoto(id,input){
+  const f=input.files&&input.files[0]; input.value=""; if(!f)return;
+  return stkQuickPhotoFile(id,f);
+}
+async function stkQuickPhotoFile(id,f){
+  const it=stockItems()[id]; if(!it||!canEditStockItems(it.loc))return;
+  const box=$("siPh");
+  if(box)box.innerHTML=`<img class="stk-big" src="${URL.createObjectURL(f)}" alt=""><span class="pv-spin"><span class="inline-spin"></span></span>`;
+  try{
+    const url=await uploadPhoto(f);
+    await stockWrite({[`items/${id}/photo`]:url,[`items/${id}/updatedAt`]:now(),[`items/${id}/updatedBy`]:SESSION.name});
+    stkRecord({kind:"edit",item:id,what:[it.photo?"new photo":"photo added"]});
+    toast("Photo saved");
+  }catch(e){toast("Photo upload failed: "+(e.message||"network error"),"err")}
+  if($("siPh")&&STK_VIEW_ID===id)openStockItem(id);   // still on this item: show the result
+}
+/* Paste a photo onto an item, like every other photo box in FixMi. */
+async function stkPasteFiles(files){
+  if(!files.length)return {took:0,skipped:0,cap:1};
+  if($("sePh"))stkEditPhotoFile(files[0]);
+  else if($("siPh")&&STK_VIEW_ID)stkQuickPhotoFile(STK_VIEW_ID,files[0]);
+  return {took:1,skipped:files.length-1,cap:1};
+}
+async function stkEditPhotoFile(f){
   const ph=STK_EDIT_PHOTO={file:f,localUrl:URL.createObjectURL(f),url:null,uploading:true};
   const el=$("sePh"); if(el)el.innerHTML=stkEditPhotoHtml();
   try{ph.url=await uploadPhoto(f)}catch(e){toast("Photo upload failed: "+(e.message||"network error"),"err");if(STK_EDIT_PHOTO===ph)STK_EDIT_PHOTO=null}
@@ -9941,6 +9987,7 @@ async function saveStockItem(id,loc){
 }
 async function deleteStockItem(id){
   const it=stockItems()[id]; if(!it)return;
+  if(!canRemoveStockItem(it.loc)){toast("Only Overwatch can remove items from a storeroom","err");return}
   if(!confirm(`Remove ${it.name} from ${stockLocName(it.loc)}? Tickets it was used on keep their record.`))return;
   try{await stockWrite({[`items/${id}`]:null});
     stkRecord({kind:"remove",item:id,name:it.name,loc:it.loc,left:Math.max(0,stockCount(it))});
