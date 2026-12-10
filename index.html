@@ -889,6 +889,32 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .stk-tech{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:12.5px;cursor:pointer;background:var(--panel-2)}
 .stk-tech.on{border-color:var(--amber);background:var(--tint)}
 .stk-add-room{display:flex;gap:8px}
+/* the same item somewhere else */
+.stk-else{font-size:11.5px;font-weight:650;color:var(--s-finished-ink);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stk-also{display:flex;flex-direction:column;gap:6px}
+.stk-also-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;text-align:left}
+.stk-also-row:hover{border-color:var(--amber)}
+.stk-also-row span{flex:1;min-width:0}
+.stk-also-row span i{display:block;font-style:normal;font-size:11.5px;color:var(--ink-dim)}
+.stk-also-row b{font-family:var(--disp);font-size:18px;font-weight:800}
+.stk-also-row .stk-chip{margin-top:0}
+.stk-link-line{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--ink-dim)}
+.stk-match{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.stk-match-b{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:1px dashed var(--tint-line);border-radius:10px;background:var(--tint);font:inherit;font-size:13px;color:var(--ink);cursor:pointer;text-align:left}
+.stk-match-b .stk-ph{width:34px;height:34px}
+.stk-match-b span{flex:1;min-width:0}
+.stk-match-b span i{display:block;font-style:normal;font-size:11.5px;color:var(--ink-mid)}
+.stk-match-ok{padding:9px 11px;border-radius:10px;background:var(--tint);border:1px solid var(--tint-line);font-size:13px;color:var(--ink)}
+.stk-match-warn{padding:9px 11px;border-radius:10px;background:var(--warn-bg);border:1px solid var(--warn-line);font-size:13px;color:var(--warn-fg)}
+.stk-sugg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--panel)}
+.stk-sugg-r{font-size:13.5px;margin:2px 0}
+.stk-sugg-r i{font-style:normal;color:var(--ink-dim);font-size:12px}
+.stk-sugg-b{display:flex;gap:8px;margin-top:8px}
+.stk-pick{display:flex;align-items:center;gap:10px;width:100%;padding:9px 6px;border:none;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.stk-pick:hover{background:var(--panel-2)}
+.stk-pick span{flex:1;min-width:0}
+.stk-pick span i{display:block;font-style:normal;font-size:12px;color:var(--ink-dim)}
+.stk-mv-line{font-size:12.5px;color:var(--ink-mid);margin-top:6px}
 @media(max-width:600px){.stk-2{flex-direction:column;gap:0}.stk-2 .field{margin-top:12px}}
 /* ---- consumables at Finish ---- */
 .cons{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel-2);transition:border-color .15s,box-shadow .15s}
@@ -1723,7 +1749,7 @@ const FILESTACK_API_KEY = "Afe1LdETdKFIBOgrA4TgLz";
 const FILESTACK_SDK_URL = "https://static.filestackapi.com/filestack-js/3.x.x/filestack.min.js";
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.86";
+const APP_VERSION = "9.87";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -9630,6 +9656,252 @@ function canCountStock(loc){return canEditStockItems(loc)||(SESSION&&SESSION.rol
 function itemsAt(loc){return Object.values(stockItems()).filter(it=>it&&it.loc===loc&&!it.gone)
   .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")))}
 
+/* ---- the same item in more than one place ----
+   A van and a storeroom often hold the same thing. Two items are "the same"
+   when they share a link key (sku), or — when nobody has linked them — when
+   their names match once capitals, spaces and punctuation are ignored, so
+   "KDS (old)" in the van and "kds old" in the storeroom go together on their
+   own. Close names ("KDS old screen") are only suggested, never assumed.
+   Unlinking gives an item a key of its own ("solo_<id>"), which keeps it apart
+   even from items with exactly its name. The server works this out the same
+   way (api/stock.js), so the emails agree with the screen.
+   Counts are never pooled: each place keeps its own count. Linking only lets
+   each one show what the others have. */
+function stockNorm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"")}
+function stockSolo(sku){return String(sku||"").startsWith("solo_")}
+let _stkGrp=null;
+function stockGroupIndex(){
+  if(_stkGrp)return _stkGrp;
+  const items=Object.values(stockItems()).filter(it=>it&&it.id&&!it.gone);
+  const nameSku={};
+  items.forEach(it=>{if(it.sku&&!stockSolo(it.sku)){const n=stockNorm(it.name);if(n&&!nameSku[n])nameSku[n]=it.sku}});
+  const keyOf={}, byKey={};
+  items.forEach(it=>{
+    const n=stockNorm(it.name);
+    const k=it.sku?(stockSolo(it.sku)?"x:"+it.id:"s:"+it.sku):(nameSku[n]?"s:"+nameSku[n]:(n?"n:"+n:"x:"+it.id));
+    keyOf[it.id]=k; (byKey[k]=byKey[k]||[]).push(it);
+  });
+  _stkGrp={keyOf,byKey};
+  queueMicrotask(()=>{_stkGrp=null});      // rebuilt on the next task, after any write
+  return _stkGrp;
+}
+function stockGroupOf(it){if(!it)return [];const g=stockGroupIndex();return g.byKey[g.keyOf[it.id]]||[it]}
+function stockSameGroup(a,b){const g=stockGroupIndex();return !!(a&&b&&g.keyOf[a.id]&&g.keyOf[a.id]===g.keyOf[b.id])}
+/* The same item at the OTHER places this person can see: a technician their
+   own van and their storerooms, Overwatch everywhere. */
+function stockElsewhere(it){
+  const mine=new Set(myStockLocs());
+  return stockGroupOf(it).filter(o=>o.id!==it.id&&o.loc!==it.loc&&mine.has(o.loc));
+}
+function stockLocIn(loc){return stockLocName(loc).replace(/^My van$/,"my van")}
+/* "12 in Dallas shop" · "15 in 2 other places" · "" when there are none. */
+function stockElseText(it){
+  const w=stockElsewhere(it).filter(o=>stockCount(o)>0);
+  if(!w.length)return "";
+  if(w.length===1)return `${stockCount(w[0])} in ${stockLocIn(w[0].loc)}`;
+  return `${w.reduce((s,o)=>s+stockCount(o),0)} in ${w.length} other places`;
+}
+function stockPairKey(a,b){return [a,b].sort().join("__")}
+function stockNotSame(a,b){return !!((stockRoot().notSame||{})[stockPairKey(a,b)])}
+function stockTokens(s){return new Set(String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ").filter(w=>w.length>=2))}
+function stockNameSim(a,b){
+  const na=stockNorm(a),nb=stockNorm(b); if(!na||!nb)return 0; if(na===nb)return 1;
+  if(Math.min(na.length,nb.length)>=4&&(na.includes(nb)||nb.includes(na)))return .8;
+  const A=stockTokens(a),B=stockTokens(b); if(!A.size||!B.size)return 0;
+  let n=0; A.forEach(w=>{if(B.has(w))n++});
+  return n/Math.max(A.size,B.size);
+}
+/* Close names in different places that are not linked and that nobody has
+   said are different. For Overwatch to confirm or dismiss. */
+function stockSuggestions(){
+  const items=Object.values(stockItems()).filter(it=>it&&it.id&&!it.gone);
+  const g=stockGroupIndex(), seen=new Set(), out=[];
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+    const a=items[i],b=items[j];
+    if(a.loc===b.loc||g.keyOf[a.id]===g.keyOf[b.id])continue;
+    if(stockNorm(a.name)===stockNorm(b.name))continue;       // same name but kept apart: someone unlinked them
+    const pk=[g.keyOf[a.id],g.keyOf[b.id]].sort().join("|");
+    if(seen.has(pk)||stockNotSame(a.id,b.id))continue;
+    const s=stockNameSim(a.name,b.name);
+    if(s>=0.6){seen.add(pk);out.push({a,b,s})}
+  }
+  return out.sort((x,y)=>y.s-x.s||String(x.a.name).localeCompare(String(y.a.name)));
+}
+/* Link two items, and everything already linked to either of them. */
+async function stockLink(aId,bId){
+  const a=stockItems()[aId], b=stockItems()[bId]; if(!a||!b)return false;
+  const all=[...new Set([...stockGroupOf(a),...stockGroupOf(b)])];
+  const sku=all.map(x=>x.sku).find(s=>s&&!stockSolo(s))||("g"+uid());
+  const rel={[`notSame/${stockPairKey(aId,bId)}`]:null};
+  all.forEach(x=>{if(x.sku!==sku)rel[`items/${x.id}/sku`]=sku});
+  await stockWrite(rel);
+  return true;
+}
+
+/* ---- linking from an item's page ---- */
+function stockAlsoHtml(it){
+  const others=stockElsewhere(it).sort((a,b)=>stockCount(b)-stockCount(a));
+  const canLink=canEditStockItems(it.loc);
+  const auto=others.length&&!(it.sku&&!stockSolo(it.sku));
+  if(!others.length&&!canLink)return "";
+  const rows=others.map(o=>{const n=Math.max(0,stockCount(o)),st=stockState(o);
+    return `<button type="button" class="stk-also-row" onclick="openStockItem('${o.id}')">
+      <span>${isVanLoc(o.loc)?"🚐":"🏬"} ${esc(stockLocName(o.loc))}${stockNorm(o.name)!==stockNorm(it.name)?`<i>${esc(o.name)}</i>`:""}</span>
+      <b>${n}</b>${st!=="ok"?`<span class="stk-chip ${st}">${st==="out"?"OUT":"LOW"}</span>`:""}</button>`}).join("");
+  const bits=[];
+  if(auto)bits.push(`<span>Linked because the names match.</span>`);
+  if(canLink)bits.push(`<button type="button" class="in-link" onclick="openStockLink('${it.id}')">🔗 ${others.length?"Link another":"Is this also somewhere else? Link it"}</button>`);
+  if(canLink&&stockGroupOf(it).length>1)bits.push(`<button type="button" class="in-link" onclick="stockUnlinkAsk('${it.id}')">Not the same — unlink</button>`);
+  return `${others.length?`<div class="section-label" style="margin-top:4px">Also on hand<span class="ln"></span></div><div class="stk-also">${rows}</div>`:""}
+    <div class="stk-link-line">${bits.join("")}</div>`;
+}
+let STK_LINK_Q="";
+function openStockLink(id){
+  STK_ACTIVE=true;
+  const it=stockItems()[id]; if(!it)return;
+  if(!canEditStockItems(it.loc)){toast("You can't change this item","err");return}
+  STK_LINK_Q="";
+  modal(`<div class="sheet-head"><button class="x-btn" onclick="openStockItem('${id}')">‹</button>
+      <h2>Same item elsewhere</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-body">
+      <p class="stk-lead">Which item is the same as <b>${esc(it.name)}</b> in ${esc(stockLocIn(it.loc))}? Each keeps its own count — they just show each other's.</p>
+      <input class="input stk-search" type="search" placeholder="Find an item…" oninput="STK_LINK_Q=this.value;stkLinkList('${id}')">
+      <div id="stkLinkList">${stockLinkListHtml(id)}</div>
+    </div>`);
+}
+function stkLinkList(id){const el=$("stkLinkList");if(el)el.innerHTML=stockLinkListHtml(id)}
+function stockLinkListHtml(id){
+  const it=stockItems()[id]; if(!it)return "";
+  const q=STK_LINK_Q.trim().toLowerCase();
+  const list=myStockLocs().filter(l=>l!==it.loc).flatMap(itemsAt)
+    .filter(o=>!stockSameGroup(o,it)&&(!q||String(o.name||"").toLowerCase().includes(q)))
+    .map(o=>({o,s:stockNameSim(o.name,it.name)}))
+    .sort((a,b)=>b.s-a.s||String(a.o.name).localeCompare(String(b.o.name))).slice(0,60);
+  if(!list.length)return `<div class="rp-empty">${q?"Nothing matches.":"Nothing in your other places to link to."}</div>`;
+  return list.map(({o})=>`<button type="button" class="stk-pick" onclick="stkDoLink('${id}','${o.id}')">
+      ${stockThumb(o)}<span>${esc(o.name)}<i>${isVanLoc(o.loc)?"🚐":"🏬"} ${esc(stockLocName(o.loc))} · ${Math.max(0,stockCount(o))} on hand</i></span>
+      <b class="btn btn-ghost btn-sm">Same item</b></button>`).join("");
+}
+async function stkDoLink(id,otherId){
+  const it=stockItems()[id], o=stockItems()[otherId]; if(!it||!o)return;
+  try{
+    await stockLink(id,otherId);
+    stkRecord({kind:"edit",item:id,what:[`linked to “${o.name}” in ${stockLocName(o.loc).replace(/^My van$/,"their van")}`]});
+    toast("Linked"); openStockItem(id);
+  }catch(e){toast(e.message||"Could not link","err")}
+}
+async function stockUnlinkAsk(id){
+  const it=stockItems()[id]; if(!it)return;
+  if(!confirm(`Unlink ${it.name} in ${stockLocIn(it.loc)}? Its count stays the same — it just stops showing next to the others.`))return;
+  try{
+    await stockWrite({[`items/${id}/sku`]:"solo_"+id});
+    stkRecord({kind:"edit",item:id,what:["unlinked from the same item elsewhere"]});
+    toast("Unlinked"); openStockItem(id);
+  }catch(e){toast(e.message||"Could not unlink","err")}
+}
+async function stkSuggLink(a,b){
+  try{await stockLink(a,b);toast("Linked");drawInventory()}catch(e){toast(e.message||"Could not link","err")}
+}
+async function stkSuggNo(a,b){
+  try{await stockWrite({[`notSame/${stockPairKey(a,b)}`]:true});toast("Kept apart");drawInventory()}catch(e){toast(e.message||"Could not save","err")}
+}
+
+/* ---- moving stock from one place to another ----
+   Optional. "Took 5 from the Dallas shop into my van" in one step: the
+   storeroom goes down and the van goes up in the same write. If the van does
+   not have the item yet, it is added there, linked. */
+function stockMoveFroms(it){return stockGroupOf(it).filter(o=>canCountStock(o.loc)&&stockCount(o)>0)}
+function stockCanMove(it){
+  if(!canCountStock(it.loc))return false;
+  return myStockLocs().filter(l=>canCountStock(l)).length>1&&stockMoveFroms(it).length>0;
+}
+let STK_MOVE=null;          // {id}
+function openStockMove(id){
+  STK_ACTIVE=true;
+  const it=stockItems()[id]; if(!it||!stockCanMove(it))return;
+  STK_MOVE={id};
+  const grp=stockGroupOf(it).filter(o=>canCountStock(o.loc));
+  const froms=stockMoveFroms(it).sort((a,b)=>stockCount(b)-stockCount(a));
+  const have=new Set(grp.map(o=>o.loc));
+  const addable=myStockLocs().filter(l=>!have.has(l)&&canEditStockItems(l));
+  /* Where does it usually go? Into a van, from a storeroom. */
+  const myVan=SESSION.role==="tech"?vanLocId(SESSION.refId):null;
+  let from,to;
+  if(isVanLoc(it.loc)){to="i:"+it.id; const f=froms.find(o=>o.id!==it.id)||froms[0]; from=f&&f.id;}
+  else{
+    from=stockCount(it)>0?it.id:(froms[0]&&froms[0].id);
+    const v=grp.find(o=>o.loc===myVan&&o.id!==from)||grp.find(o=>isVanLoc(o.loc)&&o.id!==from);
+    to=v?"i:"+v.id:(myVan&&addable.includes(myVan)?"l:"+myVan:(grp.find(o=>o.id!==from)?"i:"+grp.find(o=>o.id!==from).id:(addable[0]?"l:"+addable[0]:"")));
+  }
+  const fOpts=froms.map(o=>`<option value="${o.id}"${o.id===from?" selected":""}>${esc(stockLocName(o.loc))} — ${stockCount(o)} on hand</option>`).join("");
+  const tOpts=grp.map(o=>`<option value="i:${o.id}"${"i:"+o.id===to?" selected":""}>${esc(stockLocName(o.loc))} — ${Math.max(0,stockCount(o))} now</option>`).join("")
+    +(addable.length?`<optgroup label="Not there yet — add it">${addable.map(l=>`<option value="l:${l}"${"l:"+l===to?" selected":""}>${esc(stockLocName(l))} (new)</option>`).join("")}</optgroup>`:"");
+  modal(`<div class="sheet-head"><button class="x-btn" onclick="openStockItem('${id}')">‹</button>
+      <h2>Move stock</h2><button class="x-btn" onclick="closeModal()">✕</button></div>
+    <div class="sheet-body">
+      <p class="stk-lead">${esc(it.name)}</p>
+      <div class="stk-2" style="margin-top:0">
+        <div class="field"><label class="label">From</label><select class="input" id="smFrom" onchange="stkMoveSync()">${fOpts}</select></div>
+        <div class="field"><label class="label">To</label><select class="input" id="smTo">${tOpts}</select></div>
+      </div>
+      <label class="label" style="margin-top:12px;display:block">How many?</label>
+      <div class="stk-qrow">
+        <div class="field" id="smPacksWrap"><input class="input" id="smPacks" type="number" inputmode="numeric" min="0" step="1" value="0"><span class="stk-hint" id="smPackLbl">packs</span></div><span class="stk-plus" id="smPlus">+</span>
+        <div class="field"><input class="input" id="smLoose" type="number" inputmode="numeric" min="0" step="1" value="1"><span class="stk-hint" id="smLooseLbl">pieces</span></div>
+      </div>
+      <div class="stk-mv-line" id="smHave"></div>
+      <div class="field" style="margin-top:12px"><label class="label">Note <span style="font-weight:400;color:var(--ink-dim)">· optional</span></label>
+        <input class="input" id="smNote" placeholder="e.g. for the Nash job tomorrow"></div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-ghost" style="flex:1" onclick="openStockItem('${id}')">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" id="smGo" onclick="saveStockMove()">⇄ Move</button></div>`);
+  stkMoveSync();
+}
+function stkMoveSync(){
+  const f=stockItems()[($("smFrom")||{}).value]; if(!f)return;
+  const p=stockPack(f), many=p>1;
+  $("smPacksWrap").style.display=many?"":"none"; $("smPlus").style.display=many?"":"none";
+  $("smPackLbl").textContent=`packs of ${p}`; $("smLooseLbl").textContent=many?"loose pieces":"pieces";
+  $("smHave").textContent=`${stockLocName(f.loc)} has ${stockCount(f)}${many?` (${stockQtyText(f)})`:""}.`;
+}
+async function saveStockMove(){
+  const from=stockItems()[($("smFrom")||{}).value];
+  const toVal=($("smTo")||{}).value||"";
+  if(!from){toast("Pick where it comes from","err");return}
+  let to=null,toLoc="";
+  if(toVal.startsWith("i:")){to=stockItems()[toVal.slice(2)];toLoc=to&&to.loc}
+  else if(toVal.startsWith("l:"))toLoc=toVal.slice(2);
+  if(!toLoc){toast("Pick where it goes","err");return}
+  if(toLoc===from.loc){toast("From and To are the same place","err");return}
+  if(!canCountStock(from.loc)||!(to?canCountStock(toLoc):canEditStockItems(toLoc))){toast("You can't move stock there","err");return}
+  const q=readPiecesInputs(stockPack(from),"smPacks","smLoose");
+  if(q<=0){toast("Enter how many","err");return}
+  const have=stockCount(from);
+  if(q>have){toast(`${stockLocName(from.loc)} only has ${have}`,"err");return}
+  const note=(($("smNote")||{}).value||"").trim();
+  const btn=$("smGo"); if(btn){btn.disabled=true;btn.innerHTML='<span class="inline-spin"></span> Moving…'}
+  const t=now(), by=SESSION.name, mid=uid(), rel={};
+  const toId=to?to.id:uid();
+  rel[`items/${from.id}/moves/${mid}`]={d:-q,at:t,by,why:"move",ml:toLoc,mi:toId,...(note?{n:note}:{})};
+  rel[`items/${from.id}/updatedAt`]=t;
+  const inMove={d:q,at:t,by,why:"move",ml:from.loc,mi:from.id,...(note?{n:note}:{})};
+  if(to){rel[`items/${toId}/moves/${mid}`]=inMove;rel[`items/${toId}/updatedAt`]=t}
+  else{
+    /* Not there yet: add it, copying the details, and link the two for good. */
+    const sku=stockGroupOf(from).map(x=>x.sku).find(s=>s&&!stockSolo(s))||("g"+uid());
+    stockGroupOf(from).forEach(x=>{if(x.sku!==sku)rel[`items/${x.id}/sku`]=sku});
+    rel[`items/${toId}`]={id:toId,loc:toLoc,name:from.name,pack:stockPack(from),price:Number(from.price)||0,
+      per:from.per||"each",warn:stockWarn(from),photo:from.photo||null,sku,qty:0,at:t,by,updatedAt:t,moves:{[mid]:inMove}};
+  }
+  try{
+    await stockWrite(rel);
+    stkRecord({kind:"move",item:toId,from:from.id,mid,...(to?{}:{created:true})});
+    stockNotify([from.id,toId],{why:"move"});
+    toast(`Moved ${q} to ${stockLocName(toLoc)}`);
+    openStockItem(STK_MOVE&&stockItems()[STK_MOVE.id]?STK_MOVE.id:toId);
+  }catch(e){toast(e.message||"Could not move","err");if(btn){btn.disabled=false;btn.textContent="⇄ Move"}}
+}
+
 /* ---- the server email ---- */
 /* Ask the server to look at these items. It reads the master itself (fresh,
    past the cache), decides which are low or out, and sends only what it has
@@ -9756,11 +10028,12 @@ function stockListHtml(loc,list){
   const rank={out:0,low:1,ok:2};
   return list.slice().sort((a,b)=>rank[stockState(a)]-rank[stockState(b)]||String(a.name).localeCompare(String(b.name)))
     .map(it=>{
-      const st=stockState(it), n=stockCount(it), p=stockPack(it);
+      const st=stockState(it), n=stockCount(it), p=stockPack(it), et=stockElseText(it);
       return `<button class="stk-row ${st}" onclick="openStockItem('${it.id}')">
         ${stockThumb(it)}
         <span class="stk-txt"><span class="stk-name">${esc(it.name||"Unnamed")}</span>
-          <span class="stk-sub">${[p>1?`pack of ${p}`:"",stockPriceText(it)].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</span></span>
+          <span class="stk-sub">${[p>1?`pack of ${p}`:"",stockPriceText(it)].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</span>
+          ${et?`<span class="stk-else">+ ${esc(et)}</span>`:""}</span>
         <span class="stk-n"><b>${Math.max(0,n)}</b>${p>1&&n>0?`<i>${esc(stockQtyText(it,n))}</i>`:""}
           ${st!=="ok"?`<span class="stk-chip ${st}">${st==="out"?"OUT":"LOW"}</span>`:""}</span>
       </button>`;}).join("");
@@ -9776,7 +10049,8 @@ function openStockItem(id){
   const moves=stockMoves(it).slice(0,25);
   const mv=m=>{
     const d=Number(m.d)||0;
-    const what=m.why==="used"?`Used${m.s?` on <b>${esc(m.s)}</b>`:""}`:m.why==="restock"?"Restocked":m.why==="count"?"Counted":m.why==="new"?"Added":"Changed";
+    const what=m.why==="used"?`Used${m.s?` on <b>${esc(m.s)}</b>`:""}`:m.why==="restock"?"Restocked":m.why==="count"?"Counted":m.why==="new"?"Added"
+      :m.why==="move"?(d>0?`Moved in from <b>${esc(stockLocName(m.ml))}</b>`:`Moved to <b>${esc(stockLocName(m.ml))}</b>`):"Changed";
     const short=m.w&&Number(m.w)>-d?` <span class="stk-short">(${Number(m.w)} used, only ${-d} on the count)</span>`:"";
     return `<div class="stk-mv"><span class="stk-d ${d<0?"neg":"pos"}">${d>0?"+":""}${d}</span>
       <span class="stk-mv-t">${what}${short}${m.n?` — ${esc(m.n)}`:""}<br><i>${esc(m.by||"")} · ${fmtDate(m.at)}</i></span></div>`;
@@ -9795,8 +10069,10 @@ function openStockItem(id){
           <div class="stk-facts">${[p>1?`Pack of ${p}`:"Sold singly",stockPriceText(it),
             `Warn at ${stockWarn(it)}${p>1?` (${esc(stockQtyText(it,stockWarn(it)))})`:""}`].filter(Boolean).map(esc).join(" · ")}</div></div>
       </div>
-      ${canCountStock(loc)?`<div class="stk-acts">
+      ${stockAlsoHtml(it)}
+      ${canCountStock(loc)?`<div class="stk-acts" style="margin-top:12px">
         <button class="btn btn-primary" onclick="openStockAdjust('${id}','restock')">＋ Restock</button>
+        ${stockCanMove(it)?`<button class="btn btn-ghost" onclick="openStockMove('${id}')">⇄ Move</button>`:""}
         <button class="btn btn-ghost" onclick="openStockAdjust('${id}','count')">✎ Correct the count</button>
         ${canEditStockItems(loc)?`<button class="btn btn-ghost" onclick="openStockItemEdit('${id}')">Edit details</button>`:""}
       </div>`:""}
@@ -9862,6 +10138,7 @@ function openStockItemEdit(id,loc){
   loc=it?it.loc:loc;
   if(!canEditStockItems(loc)){toast("You can change items in your van and in storerooms you're assigned to","err");return}
   STK_EDIT_PHOTO=it&&it.photo?{url:it.photo,localUrl:it.photo}:null;
+  STK_EDIT_LINK=null;
   const p=it?stockPack(it):1;
   const startPacks=0;
   modal(`<div class="sheet-head"><button class="x-btn" onclick="${it?`openStockItem('${id}')`:`openStock('${loc}')`}">‹</button>
@@ -9871,7 +10148,8 @@ function openStockItemEdit(id,loc){
       <div class="stk-edit-ph" id="sePh" onclick="$('seFile').click()">${stkEditPhotoHtml()}</div>
       <input type="file" id="seFile" accept="image/*" style="display:none" onchange="stkEditPhoto(this)">
       <div class="field" style="margin-top:12px"><label class="label">Name</label>
-        <input class="input" id="seName" value="${escA(it?it.name:"")}" placeholder="e.g. Faceplate, single gang, white"></div>
+        <input class="input" id="seName" value="${escA(it?it.name:"")}" placeholder="e.g. Faceplate, single gang, white"${it?"":` oninput="stkNameHint('${loc}')"`}>
+        ${it?"":`<div id="seMatch"></div>`}</div>
       <div class="stk-2">
         <div class="field"><label class="label">Comes in packs of</label>
           <input class="input" id="sePack" type="number" inputmode="numeric" min="1" step="1" value="${p}" oninput="stkEditSync()">
@@ -9894,6 +10172,41 @@ function openStockItemEdit(id,loc){
     <div class="sheet-foot"><button class="btn btn-ghost" style="flex:1" onclick="${it?`openStockItem('${id}')`:`openStock('${loc}')`}">Cancel</button>
       <button class="btn btn-primary" style="flex:2" id="seGo" onclick="saveStockItem(${it?`'${id}'`:"null"},'${loc}')">${it?"Save":"＋ Add item"}</button></div>`);
   stkEditSync(true);
+}
+/* While a new item is being named: is it already somewhere else? */
+let STK_EDIT_LINK=null;     // id of the item elsewhere this new one is the same as
+function stkNameHint(loc){
+  const box=$("seMatch"); if(!box)return;
+  const name=(($("seName")||{}).value||"").trim();
+  if(STK_EDIT_LINK){const o=stockItems()[STK_EDIT_LINK];
+    if(o&&stockNorm(o.name)!==stockNorm(name)&&stockNameSim(o.name,name)<0.6)STK_EDIT_LINK=null;}
+  if(STK_EDIT_LINK){const o=stockItems()[STK_EDIT_LINK];
+    box.innerHTML=`<div class="stk-match-ok" style="margin-top:8px">🔗 Same item as <b>${esc(o.name)}</b> in ${esc(stockLocName(o.loc))} (${Math.max(0,stockCount(o))} on hand) — each will show the other's count. <button type="button" class="in-link" onclick="STK_EDIT_LINK=null;stkNameHint('${loc}')">Not the same</button></div>`;return}
+  if(stockNorm(name).length<3){box.innerHTML="";return}
+  const here=itemsAt(loc).find(o=>stockNorm(o.name)===stockNorm(name));
+  if(here){box.innerHTML=`<div class="stk-match-warn" style="margin-top:8px">${esc(here.name)} is already on this list (${Math.max(0,stockCount(here))} on hand). Use Restock on it instead of adding it twice.</div>`;return}
+  /* One per linked group, from the places this person can see. */
+  const seen=new Set(), hits=[];
+  myStockLocs().filter(l=>l!==loc).flatMap(itemsAt).map(o=>({o,s:stockNameSim(o.name,name)}))
+    .filter(x=>x.s>=0.6).sort((a,b)=>b.s-a.s).forEach(x=>{
+      const k=stockGroupIndex().keyOf[x.o.id]; if(seen.has(k))return; seen.add(k); hits.push(x)});
+  if(!hits.length){box.innerHTML="";return}
+  const exact=hits[0].s===1;
+  box.innerHTML=`<div class="stk-match">${exact?`<div class="stk-hint">Same name as an item in ${esc(stockLocName(hits[0].o.loc))} — they'll be linked automatically. Tap it to copy its photo, pack and price.</div>`
+      :`<div class="stk-hint">Is it one of these? Tap to copy its photo, pack and price and link the two.</div>`}
+    ${hits.slice(0,3).map(({o})=>`<button type="button" class="stk-match-b" onclick="stkUseMatch('${o.id}','${loc}')">${stockThumb(o)}
+      <span>${esc(o.name)}<i>${isVanLoc(o.loc)?"🚐":"🏬"} ${esc(stockLocName(o.loc))} · ${Math.max(0,stockCount(o))} on hand</i></span><b>Same item</b></button>`).join("")}</div>`;
+}
+function stkUseMatch(id,loc){
+  const o=stockItems()[id]; if(!o)return;
+  STK_EDIT_LINK=id;
+  $("seName").value=o.name||"";
+  $("sePack").value=stockPack(o);
+  $("sePrice").value=o.price?o.price:"";
+  $("sePer").value=o.per==="each"?"each":"pack";
+  $("seWarn").value=stockWarn(o);
+  if(o.photo&&!(STK_EDIT_PHOTO&&STK_EDIT_PHOTO.url)){STK_EDIT_PHOTO={url:o.photo,localUrl:o.photo};const ph=$("sePh");if(ph)ph.innerHTML=stkEditPhotoHtml()}
+  stkEditSync(); stkNameHint(loc);
 }
 function stkEditPhotoHtml(){
   const ph=STK_EDIT_PHOTO;
@@ -9977,8 +10290,16 @@ async function saveStockItem(id,loc){
     }else{
       const start=readPiecesInputs(pack,"seStartPacks","seStartLoose");
       const nid=uid(), mid=uid();
+      /* Picked "Same item" from another place: share its link key. */
+      let sku=null;
+      const lk=STK_EDIT_LINK&&stockItems()[STK_EDIT_LINK];
+      if(lk){
+        sku=stockGroupOf(lk).map(x=>x.sku).find(s=>s&&!stockSolo(s))||("g"+uid());
+        stockGroupOf(lk).forEach(x=>{if(x.sku!==sku)rel[`items/${x.id}/sku`]=sku});
+      }
       rel[`items/${nid}`]={id:nid,loc,name,pack,price,per,warn,photo,qty:0,at:t,by:SESSION.name,updatedAt:t,
-        moves:{[mid]:{d:start,at:t,by:SESSION.name,why:"new"}}};
+        ...(sku?{sku}:{}),moves:{[mid]:{d:start,at:t,by:SESSION.name,why:"new"}}};
+      STK_EDIT_LINK=null;
       await stockWrite(rel);
       stkRecord({kind:"new",item:nid,mid});
       toast(`Added ${name}`); STK.loc=loc; openStock(loc);
@@ -10006,13 +10327,22 @@ function stockSetupHtml(){
       <div class="stk-room-sub">${n} item${n===1?"":"s"} · technicians who can use it:</div>
       <div class="stk-techs">${techs.map(t=>`<label class="stk-tech${on.has(t)?" on":""}"><input type="checkbox" ${on.has(t)?"checked":""} onchange="toggleStoreroomTech('${id}','${t}',this.checked)"> ${esc(techNameOf(t))}</label>`).join("")||`<span class="uz-h">No technicians in FindMi yet.</span>`}</div>
     </div>`;}).join("");
+  const sug=stockSuggestions().slice(0,25);
+  const sugHtml=sug.length?`<div class="section-label" style="margin-top:22px">Possibly the same item<span class="ln"></span></div>
+    <p class="set-hint">Close names in different places. Items with exactly the same name are linked on their own; these need you to say. Once linked, each one shows how many the other has, and the low-stock emails say where more is.</p>
+    ${sug.map(x=>`<div class="stk-sugg">
+      <div class="stk-sugg-r"><b>${esc(x.a.name)}</b> <i>· ${esc(stockLocName(x.a.loc))} · ${Math.max(0,stockCount(x.a))} on hand</i></div>
+      <div class="stk-sugg-r"><b>${esc(x.b.name)}</b> <i>· ${esc(stockLocName(x.b.loc))} · ${Math.max(0,stockCount(x.b))} on hand</i></div>
+      <div class="stk-sugg-b"><button class="btn btn-primary btn-sm" onclick="stkSuggLink('${x.a.id}','${x.b.id}')">🔗 Same item</button>
+        <button class="btn btn-ghost btn-sm" onclick="stkSuggNo('${x.a.id}','${x.b.id}')">Not the same</button></div></div>`).join("")}`:"";
   const s=stockSettings(), to=(s.to||[]).join(", ");
   const ow=Object.values(MASTER.admins||{}).filter(a=>a&&a.email&&(a.tier==="overwatch"||!a.tier)).map(a=>a.email);
   return `<div class="section-label" style="margin-top:4px">Storerooms<span class="ln"></span></div>
     ${rooms||`<div class="rp-empty">No storerooms yet.</div>`}
     <div class="stk-add-room"><input class="input" id="srNew" placeholder="New storeroom name, e.g. Dallas shop"><button class="btn btn-primary" onclick="addStoreroom()">＋ Add</button></div>
+    ${sugHtml}
     <div class="section-label" style="margin-top:22px">Emails<span class="ln"></span></div>
-    <p class="set-hint">When a technician finishes a job and something drops to its warn level, one email goes out; when it runs out, another. The technician gets it too. It goes out again only after the item has been restocked.</p>
+    <p class="set-hint">When a technician finishes a job and something drops to its warn level, one email goes out; when it runs out, another. The technician gets it too. It goes out again only after the item has been restocked. If the same item is in a storeroom, the email says how many are there, so nobody buys what is already on a shelf.</p>
     <label class="cat-chk" style="margin:4px 0 12px"><input type="checkbox" id="stSum" ${s.summary===false?"":"checked"}>
       <span>Also email a <b>summary when a technician updates</b> their van or a storeroom<br>
       <span style="font-weight:400;color:var(--ink-dim);font-size:12px">One email per visit to Inventory — what they restocked, recounted, added or removed, and what is now low — sent when they close it.</span></span></label>
@@ -10087,8 +10417,8 @@ function consState(tid){
 function consOptions(locs){
   return locs.map(loc=>{
     const its=itemsAt(loc); if(!its.length)return "";
-    const opts=its.map(it=>{const n=Math.max(0,stockCount(it));
-      return `<option value="${it.id}">${esc(it.name)} — ${n?`${n} left`:"out"}</option>`}).join("");
+    const opts=its.map(it=>{const n=Math.max(0,stockCount(it)), et=stockElseText(it);
+      return `<option value="${it.id}">${esc(it.name)} — ${n?`${n} left`:"out"}${et?` (+${esc(et)})`:""}</option>`}).join("");
     return locs.length>1||!isVanLoc(loc)?`<optgroup label="${escA(stockLocName(loc))}">${opts}</optgroup>`:opts;
   }).join("");
 }
@@ -10118,7 +10448,8 @@ function consLinesHtml(){
     if(l.manual)sub=`<span class="cons-cost"><span>$</span><input class="input cons-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="price" value="${l.price!=null&&l.price!==""?escA(l.price):""}" oninput="consSetPrice(${i},this.value)"><span>each · optional</span></span>`;
     else if(it){
       const left=stockCount(it)-l.qty;
-      sub=`<span class="cons-sub">${esc(stockLocShort(l.loc))}${p>1?` · pack of ${p}`:""} · ${left>=0?`${left} left after this`:`<b class="stk-out">count says only ${Math.max(0,stockCount(it))}</b>`}</span>`;
+      const et=stockElseText(it);
+      sub=`<span class="cons-sub">${esc(stockLocShort(l.loc))}${p>1?` · pack of ${p}`:""} · ${left>=0?`${left} left after this`:`<b class="stk-out">count says only ${Math.max(0,stockCount(it))}</b>`}${et?` · <span class="stk-else" style="display:inline">${esc(et)}</span>`:""}</span>`;
     }else sub=`<span class="cons-sub">no longer in the list</span>`;
     const pk=p>1?`<button type="button" class="cons-pk" onclick="consStep(${i},${p})" title="Add a whole pack">+${p}</button>`:"";
     return `<div class="cons-line">
