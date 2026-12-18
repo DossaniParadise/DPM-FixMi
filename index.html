@@ -2150,12 +2150,18 @@ function paymiCommentsFor(myIds,docs){
     // Mark-read from ANY of my identities counts.
     const readAt=Math.max(0,...ids.map(id=>reads[id]||0));
     const log=fsVal(f.commentLog)||[];
-    n+=log.filter(e=>e&&!ids.includes(e.by)&&(e.ts||0)>readAt).length;
+    // Skip my own comments. PayMi now records every identity of the author
+    // (byIds) — the VP signs under several ids, and checking `by` alone
+    // counted his own comments as unread here, forever.
+    n+=log.filter(e=>e&&!ids.includes(e.by)&&
+      !(e.byIds||[]).some(x=>ids.includes(x))&&(e.ts||0)>readAt).length;
   });
   return n;
 }
 
+let PAYMI_CHECKED_AT=0, PAYMI_CHECKING=false;
 async function refreshPaymiCount(){
+  if(PAYMI_CHECKING)return;
   try{
     const myIds=paymiIdsFor(SESSION);
     if(!myIds.length){
@@ -2163,16 +2169,25 @@ async function refreshPaymiCount(){
       if(SESSION)console.log("[PayMi] skipped — this account has no PayMi approver identity");
       return;
     }
-    const res=await fetch(PAYMI_FS);
-    if(!res.ok){
-      PAYMI_COUNT=null;PAYMI_COMMENTS=null;
-      console.warn("[PayMi] Firestore read failed: HTTP "+res.status+
-        " — check PayMi database rules / network. No banner will show.");
-      return;
+    PAYMI_CHECKING=true;
+    // Read EVERY page. Only the first 300 invoices were read before, so
+    // anything past that never counted.
+    const docs=[];
+    let url=PAYMI_FS, guard=0;
+    while(url&&guard++<40){
+      const res=await fetchWithTimeout(url,{cache:"no-store"},25000);
+      if(!res.ok){
+        PAYMI_COUNT=null;PAYMI_COMMENTS=null;
+        console.warn("[PayMi] Firestore read failed: HTTP "+res.status+
+          " — check PayMi database rules / network. No banner will show.");
+        return;
+      }
+      const data=await res.json();
+      (data.documents||[]).forEach(d=>docs.push(d));
+      url=data.nextPageToken?PAYMI_FS+"&pageToken="+encodeURIComponent(data.nextPageToken):null;
     }
-    const data=await res.json();
+    PAYMI_CHECKED_AT=Date.now();
     const prevC=PAYMI_COUNT, prevM=PAYMI_COMMENTS;
-    const docs=data.documents||[];
     PAYMI_COUNT=paymiCountFor(myIds,docs);
     PAYMI_COMMENTS=paymiCommentsFor(myIds,docs);
     const withLog=docs.filter(d=>d.fields&&d.fields.commentLog).length;
@@ -2186,7 +2201,17 @@ async function refreshPaymiCount(){
   }catch(e){
     PAYMI_COUNT=null;PAYMI_COMMENTS=null;
     console.warn("[PayMi] check crashed: "+(e&&e.message||e));
+  }finally{
+    PAYMI_CHECKING=false;
   }
+}
+/* Re-check when you come back to this tab — typically from reading the
+   comments in PayMi — so the banner clears without waiting up to 5 minutes
+   for the timer (clicking the stale banner landed on an empty list). */
+function paymiRecheckOnReturn(){
+  if(document.hidden||!SESSION)return;
+  if(Date.now()-PAYMI_CHECKED_AT<15000)return;   // just checked
+  refreshPaymiCount();
 }
 
 function paymiBanner(){
@@ -5120,6 +5145,11 @@ function enterApp(){
   if(SESSION.role==="admin")setTimeout(autoCheckTicketNumbers,5000);   // repeated ticket numbers, see TICKET NUMBERS
   refreshPaymiCount();
   if(!window.__paymiTimer)window.__paymiTimer=setInterval(refreshPaymiCount,5*60*1000);
+  if(!window.__paymiReturn){
+    window.__paymiReturn=true;
+    document.addEventListener("visibilitychange",paymiRecheckOnReturn);
+    window.addEventListener("focus",paymiRecheckOnReturn);
+  }
 }
 function logout(){
   if(hasUnsentTickets()&&!confirm("A ticket has not finished submitting. Sign out anyway and lose it?"))return;
