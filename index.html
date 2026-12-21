@@ -232,7 +232,18 @@ body.no-reftags .reftag{display:none}
 .tiles-exp:hover{border-color:var(--amber);color:var(--amber)}
 .exp-chevs{font-size:15px;font-weight:700;letter-spacing:-1px}
 .exp-hint{font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;writing-mode:vertical-rl}
-.tiles-wrap.expanded .tiles-exp{display:none}
+.tiles-wrap.pinned .tiles-exp{border-style:solid;border-color:var(--amber);color:var(--amber)}
+.tiles-exp{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.tiles-wrap.expanded>.tile{min-width:108px}
+.tiles-wrap.expanded .tiles-mid>.tile{min-width:104px}
+/* A laptop or kiosk screen is too narrow for nine tiles in one row: the last
+   statuses were cut off. There the statuses open as a second row instead. */
+@media(min-width:601px) and (max-width:1240px){
+  .tiles-wrap{flex-wrap:wrap}
+  .tiles-mid{order:5;flex:1 1 100%;max-width:none;max-height:0;margin-top:-8px;transition:max-height .3s ease,opacity .25s ease,margin-top .3s ease}
+  .tiles-wrap.expanded .tiles-mid{max-height:220px;margin-top:0}
+  .tiles-mid>.tile,.tiles-wrap.expanded .tiles-mid>.tile{flex:1 1 0;min-width:0}
+}
 .tiles-mid{display:flex;gap:8px;overflow:hidden;max-width:0;opacity:0;transition:max-width .35s ease,opacity .25s ease}
 .tiles-mid>.tile{flex:1 1 0;min-width:118px}
 .tiles-wrap.expanded .tiles-mid{max-width:1400px;opacity:1}
@@ -320,6 +331,7 @@ body.no-reftags .reftag{display:none}
 
 /* ===== HORIZONTAL TICKET ROWS ===== */
 .rows{display:flex;flex-direction:column;gap:8px}
+.rows>.row-wrap{content-visibility:auto;contain-intrinsic-size:auto 92px;overflow-clip-margin:40px}
 .row{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 15px;cursor:pointer;transition:.12s}
 .row:hover{border-color:var(--ink-dim);box-shadow:var(--shadow)}
 .row.tinted{background:color-mix(in srgb,var(--rt) 7%,var(--panel));border-left:3px solid var(--rt)}
@@ -778,6 +790,8 @@ html[data-theme="dark"] .leaflet-tooltip-top:before{border-top-color:var(--panel
 .cmt-mail{font-family:var(--mono);font-size:10px;color:var(--ink-dim);word-break:break-all}
 .cmt-via{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--green);background:rgba(5,150,105,.12);padding:2px 6px;border-radius:4px}
 .cmt-time{font-size:10px;color:var(--ink-dim);margin-left:auto}
+.cmt.cmt-sending{opacity:.65}
+.cmt.cmt-sending .cmt-time{color:var(--amber);font-weight:700}
 .cmt-body{font-size:13.5px;color:var(--ink-mid);line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .comment-add{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 .cmt-actions{display:flex;justify-content:flex-end;gap:8px}
@@ -1749,7 +1763,7 @@ const FILESTACK_API_KEY = "Afe1LdETdKFIBOgrA4TgLz";
 const FILESTACK_SDK_URL = "https://static.filestackapi.com/filestack-js/3.x.x/filestack.min.js";
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.87";
+const APP_VERSION = "9.88";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -3567,10 +3581,20 @@ let INV_ECHO={};            // "storeId/itemKey" -> equipInv rec we just wrote.
                             // payload and a just-saved inventory photo vanished.
 
 /* ============================================================ API */
+/* The master is served from a cache that hands out the same copy for up to a
+   minute, so most polls download exactly what is already on screen. Compare
+   the text and skip the parse, the merges and the redraw when nothing moved.
+   Returns null for "identical to what we hold". */
+let _lastFullText="", _lastFullAt=0;
 async function apiGet(){
   const r=await fetchWithTimeout(API_BASE_URL,{cache:"no-store"},25000);
   if(!r.ok) throw new Error("Could not reach the alignment master");
-  return await r.json();
+  const txt=await r.text();
+  _lastFullAt=Date.now();
+  if(MASTER&&txt===_lastFullText) return null;
+  const j=JSON.parse(txt);
+  _lastFullText=txt;
+  return j;
 }
 /* The database behind the alignment API refuses object keys containing
    . $ # [ ] or /. An email used as a key is the easy way to trip that, and all
@@ -3612,7 +3636,10 @@ async function apiWriteMulti(updates){
   if(!r.ok){let m="Write failed";try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}
 }
 async function refresh(){
-  MASTER=await apiGet();
+  const incoming=await apiGet();
+  if(incoming===null){ checkAppVersion(); return false; }   // same copy as last time
+  const prevTickets=TICKETS;
+  MASTER=incoming;
   dropStoreIndex();
   RESTAURANTS=MASTER.restaurants||{};
   // Merge the lazy closed-cache over the server payload. Per ticket, the copy
@@ -3635,6 +3662,7 @@ async function refresh(){
     if(!s || (t.updatedAt||0)>(s.updatedAt||0)) TICKETS[id]=t;
     else delete LOCAL_ECHO[id];
   }
+  keepNewerThanSnapshot(prevTickets);   // a cached copy never rolls back what live updates already showed
   applyRenumEcho();            // a number changed here stays changed while the CDN copy lags
   watchMadeHere();             // did someone else file with the same number at the same moment?
   if(NOTIFY_ECHO){
@@ -3697,6 +3725,7 @@ async function refresh(){
   loadSortPref();
   if(_pendingStore&&SESSION&&Object.keys(RESTAURANTS).length)openStoreFromUrl();
   checkAppVersion();
+  return true;
 }
 /* ---- single source of truth for the APP CODE itself ----
    The DB was always shared, but browsers cache the HTML, so different devices
@@ -4403,7 +4432,8 @@ async function runNumberCheck(){
 }
 
 function now(){return Date.now()}
-function fmtDate(ts){if(!ts)return"—";const d=new Date(ts);return d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+" · "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}
+const _FMT_MD=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric"}), _FMT_HM=new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit"}), _FMT_NUM=new Intl.DateTimeFormat("en-US",{month:"numeric",day:"numeric"});
+function fmtDate(ts){if(!ts)return"—";const d=new Date(ts);return _FMT_MD.format(d)+" · "+_FMT_HM.format(d)}
 function timeAgo(ts){if(!ts)return"";const s=Math.floor((now()-ts)/1000);if(s<60)return"just now";const m=Math.floor(s/60);if(m<60)return m+"m ago";const h=Math.floor(m/60);if(h<24)return h+"h ago";return Math.floor(h/24)+"d ago"}
 function toast(msg,type="ok"){const t=$("toast");t.textContent=msg;t.className="toast "+type+" show";clearTimeout(t._t);t._t=setTimeout(()=>t.className="toast",2800)}
 let _loaderTimer=null;
@@ -5177,26 +5207,159 @@ async function tryRestoreSession(){
     SESSION=sess;enterApp();return true;
   }catch(e){return false}
 }
-function startPoll(){stopPoll();pollTimer=setInterval(silentRefresh,POLL_MS);$("pollDot").classList.remove("hidden")}
+/* ============================================================ LIVE UPDATES
+   Two lanes.
+   · The whole master, every POLL_MS (20 s). It comes through the API's cache,
+     so it can be up to a minute old, and most polls return the copy already
+     on screen (skipped, see apiGet).
+   · When the API supports it (it puts a snapshotAt on the master), only the
+     tickets that changed, every DELTA_MS (5 s), straight from the database.
+     The whole master then drops to every FULL_MS_LIVE for everything else.
+   A hidden tab does not poll; coming back to it checks at once. */
+const DELTA_MS=5000, FULL_MS_LIVE=90000;
+let DELTA_OK=false, DELTA_CURSOR=0, _pollBusy=false, _lastTickAt=0, _dirtyBehindModal=false;
+/* Which copy of a ticket is newer. serverAt is stamped by the API on every
+   write; updatedAt is the writer's own clock and the fallback. */
+function newerTicket(a,b){
+  if(!b)return true; if(!a)return false;
+  if(a.serverAt&&b.serverAt)return a.serverAt>b.serverAt;
+  return (Number(a.updatedAt)||0)>(Number(b.updatedAt)||0);
+}
+/* After a whole-master read: a ticket we already hold in a NEWER version (from
+   a live update) keeps that version; one changed after the snapshot was taken
+   — so the snapshot cannot know about it — stays too. */
+function keepNewerThanSnapshot(prev){
+  const S=Number(MASTER&&MASTER.snapshotAt)||0;
+  DELTA_OK=S>0;
+  if(!S)return;
+  if(S>DELTA_CURSOR)DELTA_CURSOR=S;
+  for(const id in (prev||{})){
+    const p=prev[id]; if(!p||!p.serverAt||p.pending||p.failed)continue;
+    const cur=TICKETS[id];
+    if(cur){ if(newerTicket(p,cur))TICKETS[id]=p; }
+    else if(p.serverAt>S)TICKETS[id]=p;
+  }
+}
+/* What on a ticket is worth a redraw. */
+function ticketSig(t){
+  if(!t)return "";
+  return [t.status,t.priority,t.updatedAt,t.serverAt,arr_(t.comments).length,arr_(t.activity).length,
+    t.assignedTechId,t.assignedVendorId,t.assignedCoachId,t.assignedManagerStoreId,t.shortId,
+    (t.description||"").length,arr_(t.photos).length,t.waitingReason].join("|");
+}
+/* Fold changed tickets in. Our own write that the server has not shown yet
+   wins; everything else goes by version. Returns the ids that changed. */
+function applyDelta(changes){
+  const touched=[];
+  for(const id in (changes||{})){
+    const t=changes[id];
+    if(!t||typeof t!=="object"||SUBMIT_JOBS[id])continue;
+    const echo=LOCAL_ECHO[id];
+    if(echo){
+      if((Number(t.updatedAt)||0)<(Number(echo.updatedAt)||0))continue;   // ours is newer
+      delete LOCAL_ECHO[id];                                              // the server has it
+    }
+    const cur=TICKETS[id]||CLOSED_TICKETS[id];
+    if(cur&&!echo&&!newerTicket(t,cur))continue;
+    const before=ticketSig(cur);
+    if(cur&&cur.status!=="closed"&&t.status==="closed")CLOSED_COUNT++;
+    else if(cur&&cur.status==="closed"&&t.status!=="closed"&&CLOSED_COUNT>0)CLOSED_COUNT--;
+    TICKETS[id]=t;
+    if(t.status==="closed"){ if(CLOSED_LOADED||CLOSED_TICKETS[id])CLOSED_TICKETS[id]=t; }
+    else delete CLOSED_TICKETS[id];
+    delete _tkHay[id];
+    if(ticketSig(t)!==before)touched.push(id);
+  }
+  if(touched.length)dropStoreIndex();
+  return touched;
+}
+async function deltaRefresh(){
+  /* Rounded to a 5-second grid so everyone polling in the same few seconds
+     asks the identical question, which the API's cache answers once. */
+  const since=Math.max(0,Math.floor((DELTA_CURSOR-4000)/5000)*5000);
+  const r=await fetchWithTimeout(API_BASE_URL+"?changes="+since,{},15000);
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const j=await r.json();
+  if(!j||typeof j.now!=="number"||!j.changes||typeof j.changes!=="object"){
+    if(!(j&&(j.tooOld||j.tooMany)))DELTA_OK=false;   // this API has no live updates
+    _lastFullAt=0; _lastFullText="";                  // either way: take (and re-read) the whole master next
+    return null;
+  }
+  if(j.now>DELTA_CURSOR)DELTA_CURSOR=j.now;
+  return applyDelta(j.changes);
+}
+/* One fresh ticket straight from the database, for writing on top of it.
+   null when the API cannot (older API) or does not answer quickly. */
+async function fetchFreshTicket(id){
+  if(!DELTA_OK)return null;
+  try{
+    const r=await fetchWithTimeout(API_BASE_URL+"?ticket="+encodeURIComponent(id),{cache:"no-store"},5000);
+    if(!r.ok)return null;
+    const j=await r.json();
+    return (j&&j.ticket&&typeof j.ticket==="object")?j.ticket:null;
+  }catch(e){return null}
+}
+/* After any change to the data: the open ticket updates in place, the page
+   redraws — unless a sheet covers it, in which case it redraws when the sheet
+   closes. */
+function afterDataChange(touched){
+  liveUpdateOpenTicket(touched);
+  if(modalIsUp()){_dirtyBehindModal=true;return}
+  if(!typingInView()||!repaintList())render();
+}
+function startPoll(){
+  stopPoll();
+  pollTimer=setInterval(()=>pollTick(false),DELTA_MS);
+  $("pollDot").classList.remove("hidden");
+  if(!window.__liveWake){
+    window.__liveWake=true;
+    const wake=()=>{ if(!document.hidden&&SESSION&&Date.now()-_lastTickAt>2000)pollTick(true); };
+    document.addEventListener("visibilitychange",wake);
+    window.addEventListener("focus",wake);
+    window.addEventListener("online",wake);
+  }
+}
 function stopPoll(){if(pollTimer)clearInterval(pollTimer);pollTimer=null}
-async function silentRefresh(){
+async function pollTick(force){
+  if(_pollBusy||!SESSION)return;
+  if(document.hidden&&!force)return;
   // Don't poll mid-upload — on cellular it steals bandwidth from the photo
   // upload and can make it stall. Resume automatically once uploads finish.
+  if(_uploadsInFlight>0)return;
+  const age=Date.now()-_lastFullAt;
+  _pollBusy=true; _lastTickAt=Date.now();
+  try{
+    if(!DELTA_OK){ if(force||age>=POLL_MS)await silentRefresh(); }
+    else if(age>=FULL_MS_LIVE)await silentRefresh();
+    else await silentDelta();
+  }finally{_pollBusy=false}
+}
+/* Shortly after our own write, so the server's stamp on it arrives quickly. */
+function kickPoll(ms){ if(DELTA_OK)setTimeout(()=>pollTick(true),ms||1200); }
+async function silentDelta(){
+  const dot=$("pollDot");
+  try{
+    const touched=await deltaRefresh();
+    if(touched&&touched.length)afterDataChange(touched);
+    $("pollTxt").textContent="live";
+  }catch(e){ $("pollTxt").textContent="offline"; }
+}
+async function silentRefresh(){
   if(_uploadsInFlight>0) return;
   const dot=$("pollDot");dot.classList.add("busy");$("pollTxt").textContent="syncing";
+  let ok=true;
   try{
-    await refresh();
+    const changed=await refresh();
     releaseClosedIfIdle();
-    const modalUp=$("modalOverlay")&&$("modalOverlay").classList.contains("on");
     /* Never rebuild the view out from under someone who is typing in it. On a
        phone that also resets the on-screen keyboard back to letters, which is
        what made entering a number mid-search so painful. Repainting just the
        results keeps their field, caret and keypad exactly as they were. */
-    if(!modalUp){ if(!typingInView()||!repaintList()) render(); }
-  }catch(e){}
-  dot.classList.remove("busy");$("pollTxt").textContent="live";
+    if(changed)afterDataChange(null);
+  }catch(e){ok=false}
+  dot.classList.remove("busy");$("pollTxt").textContent=ok?"live":"offline";
 }
-async function manualRefresh(){const b=$("refreshBtn");b.style.transform="rotate(360deg)";await silentRefresh();setTimeout(()=>b.style.transform="",300);toast("Refreshed")}
+async function manualRefresh(){const b=$("refreshBtn");b.style.transform="rotate(360deg)";_lastFullText="";await silentRefresh();setTimeout(()=>b.style.transform="",300);toast("Refreshed")}
 
 /* ============================================================ RENDER ROOT */
 /* ---- keeping the caret across a re-render --------------------------------
@@ -5576,12 +5739,12 @@ function renderBoard(){
     !allLoaded?"Tap to load":(allStale?"Tap to refresh":"Every status"),
     "var(--ink-mid)",allStale?"stale":"");
   const tilesBlock=`
-    <div class="tiles-wrap ${tilesExpanded?"expanded":""}" id="tilesWrap"
-         onmouseenter="expandTiles(true)" onmouseleave="expandTiles(false)">
+    <div class="tiles-wrap ${tilesExpanded?"expanded":""}${_tilePinned?" pinned":""}" id="tilesWrap"
+         onpointerenter="tilesHover(event,true)" onpointerleave="tilesHover(event,false)">
       ${allTile}
       ${tile("active",activeN,"OPEN","All not closed","var(--amber)")}
-      <button class="tiles-exp" onclick="toggleTiles()" title="Show all statuses" aria-label="Show all statuses">
-        <span class="exp-chevs">⟨ ⟩</span><span class="exp-hint">statuses</span>
+      <button class="tiles-exp" onclick="toggleTiles()" title="${_tilePinned?"Hide":"Show"} all statuses" aria-label="${_tilePinned?"Hide":"Show"} all statuses" aria-expanded="${_tilePinned?"true":"false"}">
+        <span class="exp-chevs">${_tilePinned?"⟩ ⟨":"⟨ ⟩"}</span><span class="exp-hint">${_tilePinned?"hide":"statuses"}</span>
       </button>
       <div class="tiles-mid">${midTiles}</div>
       ${SESSION.role==="admin"
@@ -5758,10 +5921,31 @@ function expandTiles(on){
   const w=$("tilesWrap"); if(w)w.classList.toggle("expanded",on);
   tilesExpanded=on;
 }
+/* Only a real mouse hovers. A finger or pen fires pointerenter as part of the
+   tap, which is what used to open and shut the strip in the same touch. */
+function tilesHover(e,on){
+  if(e&&e.pointerType&&e.pointerType!=="mouse")return;
+  expandTiles(on);
+}
 function toggleTiles(){
   _tilePinned=!_tilePinned;
   tilesExpanded=_tilePinned;
-  const w=$("tilesWrap"); if(w)w.classList.toggle("expanded",_tilePinned);
+  /* Hiding the strip while one of its statuses is the list being shown would
+     leave the list filtered by a tile nobody can see — go back to OPEN. */
+  if(!_tilePinned&&["unassigned","assigned","dispatched","waiting","in_progress","finished"].includes(curFilter)){
+    pickStatus("active");return;
+  }
+  const w=$("tilesWrap"); if(!w)return;
+  w.classList.toggle("expanded",_tilePinned);
+  w.classList.toggle("pinned",_tilePinned);
+  const b=w.querySelector(".tiles-exp");
+  if(b){
+    b.querySelector(".exp-chevs").textContent=_tilePinned?"⟩ ⟨":"⟨ ⟩";
+    b.querySelector(".exp-hint").textContent=_tilePinned?"hide":"statuses";
+    b.setAttribute("aria-expanded",_tilePinned?"true":"false");
+    b.title=b.ariaLabel=(_tilePinned?"Hide":"Show")+" all statuses";
+    b.setAttribute("aria-label",b.title);
+  }
 }
 
 /* ---- what a ticket can be found by ----------------------------------------
@@ -6145,7 +6329,7 @@ function draftBody(t,who){
   msg+=`${photos.length?"\n\n":" "}Please let me know when you can address this. Thank you.`;
   return msg;
 }
-function fmtDateShort(ts){if(!ts)return"";const d=new Date(ts);return d.toLocaleDateString("en-US",{month:"numeric",day:"numeric"})}
+function fmtDateShort(ts){if(!ts)return"";return _FMT_NUM.format(new Date(ts))}
 // inline assign from a row (admin)
 async function rowAssign(id){
   const sel=$("rsel_"+id); if(!sel||!sel.value){toast("Pick someone first","err");return}
@@ -6205,6 +6389,7 @@ function modal(html){
   // new modal opens before that timer fires, the wipe would erase it — cancel
   // any pending wipe so back-to-back close→open is always safe.
   if(o._wipeTimer){clearTimeout(o._wipeTimer);o._wipeTimer=null;}
+  OPEN_TICKET=null;                       // openTicket() sets it again right after
   o.classList.remove("wide");o.classList.remove("tall");o.classList.remove("jc");o.classList.remove("trwide");   // only the importer / job-costs change sheet size
   // Guarantee a close affordance: if the modal's own markup doesn't include an
   // X button, inject a floating one in the top-right that dismisses the modal.
@@ -6218,6 +6403,12 @@ function closeModal(){
   try{if(typeof stkOnClose==="function")stkOnClose()}catch(e){}   // leaving Inventory sends the technician's update summary
   setTimeout(releaseClosedIfIdle,0);      // whatever was reading the closed archive has gone
   setTimeout(flushWhenNoModal,0);         // anything that was waiting for the sheet to go
+  OPEN_TICKET=null;
+  if(_dirtyBehindModal){_dirtyBehindModal=false;setTimeout(()=>{
+    if(!SESSION)return;
+    if(modalIsUp()){_dirtyBehindModal=true;return}           // another sheet opened straight away
+    if(!typingInView()||!repaintList())render();
+  },0)}
   DECK={sid:null,ids:[],i:0};
   _modalReturn=null;
   clearTicketHash();
@@ -7451,7 +7642,7 @@ async function copyTicketLink(id){
   // A read-only closed ticket is never written to just to copy a link — the
   // plain signed-in link works for staff.
   if(SESSION&&TICKETS[id]&&!TICKETS[id].shareToken&&!closedReadOnly(TICKETS[id])){
-    if(!(await patchTicket(id,{shareToken:newShareToken()},null)))return;
+    if(!(await patchTicket(id,{shareToken:newShareToken()},null,null,{wait:true})))return;
     openTicket(id); // re-draw the sheet against the ticket that now has a token
   }
   const url=ticketUrl(id);
@@ -7557,10 +7748,51 @@ async function openTicketFromUrl(){
   return true;
 }
 let _modalReturn=null;   // "techreport" when a ticket was opened from the report
-function openTicket(id,ret){
+/* The ticket sheet that is open, so live updates can reach it. */
+let OPEN_TICKET=null;
+function activityHtml(t){
+  return (t.activity||[]).slice().reverse().map(a=>`
+    <div class="tl-item"><div class="tl-dot" style="background:${(STATUSES[a.toStatus]||{}).color||'var(--amber)'}"></div>
+      <div class="tl-c"><div class="tl-act">${esc(actionText(a))}</div>
+      <div class="tl-meta">${esc(a.by||"")} · ${fmtDate(a.ts)}</div>
+      ${a.note?`<div class="tl-note">"${esc(a.note)}"</div>`:""}</div></div>`).join("");
+}
+const NO_ACTIVITY='<div style="color:var(--ink-dim);font-size:13px">No activity yet.</div>';
+/* Somebody else commented, or moved the job, while this sheet was open.
+   Comments and history update in place. Anything else re-draws the sheet,
+   keeping a half-written comment, its photos and the scroll position — but
+   never while a dropdown or a text box in it is in use; that waits a tick. */
+function liveUpdateOpenTicket(touched,forceFull){
+  if(!OPEN_TICKET||!modalIsUp())return;
+  const id=OPEN_TICKET.id;
+  if(touched&&!touched.includes(id)&&!forceFull)return;
+  const t=TICKETS[id]||CLOSED_TICKETS[id]; if(!t)return;
+  const sheet=document.querySelector("#modalOverlay .sheet"); if(!sheet)return;
+  const was=OPEN_TICKET.t||{};
+  const onlyThread=!forceFull&&["status","priority","assignedTechId","assignedVendorId","assignedCoachId","assignedManagerStoreId",
+    "description","waitingReason","category","subcategory","storeId"].every(k=>was[k]===t[k])
+    &&arr_(was.photos).length===arr_(t.photos).length;
+  const el=document.activeElement, busy=el&&sheet.contains(el)&&/^(SELECT|INPUT|TEXTAREA)$/.test(el.tagName);
+  if(onlyThread||busy){
+    const list=$("commentList"); if(list)list.innerHTML=renderComments(t);
+    const tl=sheet.querySelector(".timeline"); if(tl)tl.innerHTML=activityHtml(t)||NO_ACTIVITY;
+    OPEN_TICKET.t=onlyThread?t:was;
+    if(busy&&!onlyThread)setTimeout(()=>liveUpdateOpenTicket([id]),3000);
+    return;
+  }
+  const inp=$("cmtInput"), draft=inp?inp.value:"", hadFocus=inp&&document.activeElement===inp;
+  let s0=null,s1=null; try{s0=inp.selectionStart;s1=inp.selectionEnd}catch(e){}
+  const top=sheet.scrollTop;
+  openTicket(id,undefined,{keep:true});
+  const sh=document.querySelector("#modalOverlay .sheet"); if(sh)sh.scrollTop=top;
+  const ni=$("cmtInput");
+  if(ni&&draft){ni.value=draft; if(hadFocus){ni.focus({preventScroll:true}); try{ni.setSelectionRange(s0,s1)}catch(e){}}}
+  if(cmtPhotos.length)renderCmtPreview();
+}
+function openTicket(id,ret,opts){
   if(isUnsent(id)){unsentTap(id);return}
   if(ret!==undefined)_modalReturn=ret;   // sticky: survives the re-renders after a comment
-  cmtPhotos=[];               // fresh comment-photo draft per ticket sheet
+  if(!(opts&&opts.keep))cmtPhotos=[];     // fresh comment-photo draft per ticket sheet
   const t={_id:id,...TICKETS[id]};
   setTicketHash(id);
   const st=STATUSES[t.status]||STATUSES.open;
@@ -7573,11 +7805,7 @@ function openTicket(id,ret){
      own GM. Spelling two of those four out here is what made a DM-assigned
      ticket read "Unassigned" on its own detail sheet. */
   let assignee=assigneeLabelFor(t)||null;
-  const activity=(t.activity||[]).slice().reverse().map(a=>`
-    <div class="tl-item"><div class="tl-dot" style="background:${(STATUSES[a.toStatus]||{}).color||'var(--amber)'}"></div>
-      <div class="tl-c"><div class="tl-act">${esc(actionText(a))}</div>
-      <div class="tl-meta">${esc(a.by||"")} · ${fmtDate(a.ts)}</div>
-      ${a.note?`<div class="tl-note">"${esc(a.note)}"</div>`:""}</div></div>`).join("");
+  const activity=activityHtml(t);
   modal(`
     <div class="sheet-head">
       ${_modalReturn==="techreport"?`<button class="x-btn" title="Back to the tech report" onclick="backToTechReport()">‹</button>`:""}
@@ -7634,9 +7862,10 @@ function openTicket(id,ret){
         </div>
       </div>`}
       <div class="section-label">Activity<span class="ln"></span></div>
-      <div class="timeline">${activity||'<div style="color:var(--ink-dim);font-size:13px">No activity yet.</div>'}</div>
+      <div class="timeline">${activity||NO_ACTIVITY}</div>
     </div>
     <div class="sheet-foot"><button class="btn btn-ghost btn-block" onclick="closeModal()">Exit</button></div>`);
+  OPEN_TICKET={id,t:TICKETS[id]||CLOSED_TICKETS[id]||null};
 }
 function actionText(a){
   if(a.action==="created")return"Ticket created";
@@ -7680,13 +7909,13 @@ function renderComments(t){
   const list=Array.isArray(t.comments)?t.comments:[];
   if(!list.length)return '<div style="color:var(--ink-dim);font-size:13px;padding:2px 0 6px">No comments yet.</div>';
   return list.slice().sort((a,b)=>a.ts-b.ts).map(c=>`
-    <div class="cmt">
+    <div class="cmt${PENDING_CMT[c.id]?" cmt-sending":""}">
       <div class="cmt-head"><span class="cmt-who">${esc(c.by)}</span>
         <span class="cmt-role">${esc(ROLE_LABEL[c.role]||c.role||"")}</span>
         ${c.answer?`<span class="cmt-via cmt-ans" title="Answered from the weekly summary email">${c.answer==="no"?"✓ answered: fixed":"↻ answered: still open"}</span>`
        :c.viaEmail?`<span class="cmt-via" title="Arrived as an email reply">✉ by email</span>`:""}
         ${((c.guest||c.viaEmail)&&c.email)?`<span class="cmt-mail" title="${c.viaEmail?"Replied from this address":"Email address given when commenting"}">${esc(c.email)}</span>`:""}
-        <span class="cmt-time mono">${fmtDate(c.ts)}</span></div>
+        <span class="cmt-time mono">${PENDING_CMT[c.id]?"sending…":fmtDate(c.ts)}</span></div>
       ${c.text?`<div class="cmt-body">${esc(c.text)}</div>`:""}
       ${Array.isArray(c.photos)&&c.photos.length?`<div class="cmt-photos">${c.photos.map(u=>
         `<button type="button" class="thumb" onclick="openPhoto('${escA(u)}')"><img src="${escA(u)}" loading="lazy" decoding="async" alt="comment photo"></button>`).join("")}</div>`:""}
@@ -7785,6 +8014,10 @@ function renderCmtPreview(){
   const btn=$("cmtSend");if(btn)btn.disabled=anyUploading;
   applyTags();
 }
+/* Comments not yet confirmed by the server: id -> {ticket,text}. They show at
+   once, marked "sending…"; if the write fails they come off the thread and
+   the words go back into the box. */
+const PENDING_CMT={};
 async function addComment(id){
   if(!canComment()){toast("Your account is view only.","err");return}
   if(roBlocked(id))return;
@@ -7793,17 +8026,25 @@ async function addComment(id){
   const photos=cmtPhotos.filter(p=>p.url).map(p=>p.url);
   if(!text&&!photos.length){toast("Write something or add a photo","err");return}
   if(cmtPhotos.some(p=>p.uploading)){toast("Hold on — a photo is still uploading","err");return}
-  const btn=$("cmtSend");btn.disabled=true;btn.innerHTML='<span class="inline-spin"></span>';
   const t=TICKETS[id];
   const comments=Array.isArray(t.comments)?t.comments.slice():[];
-  comments.push({id:uid(),by:SESSION.name,role:SESSION.role,email:SESSION.email,text,ts:now(),
+  const cid=uid(), ts=now();
+  comments.push({id:cid,by:SESSION.name,role:SESSION.role,email:SESSION.email,text,ts,
     ...(photos.length?{photos}:{})});
-  const ok=await patchTicket(id,{comments},null); // comment is its own log; no activity entry needed
-  if(ok){
-    notifyTicket("comment",id,TICKETS[id],{comment:{by:SESSION.name,text,photos,ts:now()},thread:threadForEmail(TICKETS[id])});
-    cmtPhotos=[];toast("Comment posted");openTicket(id)
-  }
-  else{btn.disabled=false;btn.textContent="Post comment"}
+  PENDING_CMT[cid]={ticket:id,text};
+  const ok=await patchTicket(id,{comments},null,null,{   // comment is its own log; no activity entry needed
+    after:(written)=>{
+      delete PENDING_CMT[cid];
+      notifyTicket("comment",id,written,{comment:{by:SESSION.name,text,photos,ts},thread:threadForEmail(written)});
+      liveUpdateOpenTicket([id]);
+    },
+    failed:()=>{
+      delete PENDING_CMT[cid];
+      if(OPEN_TICKET&&OPEN_TICKET.id===id){const i=$("cmtInput"); if(i&&!i.value.trim())i.value=text;}
+    }
+  });
+  if(ok){cmtPhotos=[];openTicket(id)}
+  else delete PENDING_CMT[cid];
 }
 /* ---- who can do what (new lifecycle) ----
    unassigned -> (admin) assign to vendor=assigned, or to in-house tech=dispatched
@@ -7981,7 +8222,51 @@ function roBlocked(id){
   if(closedReadOnly(t)){toast(CLOSED_RO_MSG,"err");return true}
   return false;
 }
-async function patchTicket(id,patch,activityEntry,extra){
+/* ---- writing a ticket ---------------------------------------------------
+   Every ticket is written whole. Written from a copy that was a minute old,
+   that erased whatever anybody else had done in that minute — a comment, a
+   status change. So the write is made on top of the ticket as the database
+   has it right now (when the API can hand that over): this change's own
+   fields win, comments and history from both sides are kept.
+
+   And it no longer waits on the network before showing the change: the
+   ticket changes on screen at once and is saved behind it, one write at a
+   time per ticket. If the save fails the change is undone and you are told.
+   Pass {wait:true} where the next step depends on the save (a finish that
+   also takes stock off the counts). */
+function _cKey(c){return c&&(c.id||((c.ts||"")+"|"+(c.by||"")+"|"+String(c.text||"").slice(0,40)))}
+function _aKey(a){return a&&[a.ts,a.action,a.by,a.toStatus,a.note].join("|")}
+function unionList(base,mine,key){
+  const out=[], at={};
+  arr_(base).forEach(x=>{ if(!x)return; const k=key(x); at[k]=out.length; out.push(x); });
+  arr_(mine).forEach(x=>{ if(!x)return; const k=key(x); if(k in at)out[at[k]]=x; else{at[k]=out.length;out.push(x)} });
+  return out.map((x,i)=>[x,i]).sort((p,q)=>((Number(p[0].ts)||0)-(Number(q[0].ts)||0))||(p[1]-q[1])).map(p=>p[0]);
+}
+function mergeTicket(fresh,local,patch){
+  const out={...fresh};
+  Object.keys(patch||{}).forEach(k=>{ out[k]=local[k]; });
+  if(fresh.comments||local.comments)out.comments=unionList(fresh.comments,local.comments,_cKey);
+  out.activity=unionList(fresh.activity,local.activity,_aKey);
+  out.updatedAt=local.updatedAt;
+  if(!out.shareToken)out.shareToken=local.shareToken;
+  delete out.serverAt;                    // the API stamps the new one
+  return out;
+}
+const _writeChain={};
+function chainWrite(id,fn){
+  const p=(_writeChain[id]||Promise.resolve()).catch(()=>{}).then(fn);
+  _writeChain[id]=p; return p;
+}
+async function writeTicketSafely(id,local,patch,extra){
+  let out=local;
+  const fresh=await fetchFreshTicket(id);
+  if(fresh)out=mergeTicket(fresh,local,patch);
+  if(extra&&Object.keys(extra).length) await apiWriteMulti({[`${TICKETS_NODE}/${id}`]:out,...extra});
+  else await apiWrite(`${TICKETS_NODE}/${id}`,out);
+  return out;
+}
+async function patchTicket(id,patch,activityEntry,extra,opts){
+  opts=opts||{};
   const t=TICKETS[id];if(!t){toast("Ticket not found","err");return false}
   if(t.pending||t.failed){toast(t.failed?"That ticket was not submitted":"That ticket is still submitting \u2014 give it a moment","err");return false}
   if(patch&&patch.status==="closed"&&t.status!=="closed"&&!canCloseTickets()){toast(NO_CLOSE_MSG,"err");return false}
@@ -7992,28 +8277,53 @@ async function patchTicket(id,patch,activityEntry,extra){
   if(activityEntry)activity.push({ts:now(),by:SESSION.name,role:SESSION.role,...activityEntry});
   const updated={...t,...patch,activity,updatedAt:now()};
   if(!updated.shareToken)updated.shareToken=newShareToken(); // v6.29: every ticket carries a link token
-  showLoader(true);
-  try{
-    /* extra: other paths that must land in the SAME write as the ticket —
-       the inventory moves of a finish. One request, so a job is never marked
-       finished without its consumables coming off the counts, or the reverse. */
-    if(extra&&Object.keys(extra).length) await apiWriteMulti({[`${TICKETS_NODE}/${id}`]:updated,...extra});
-    else await apiWrite(`${TICKETS_NODE}/${id}`,updated);
-    // Keep the lazy closed-cache coherent (Closed tab must be instantly right).
-    if(updated.status==="closed")CLOSED_TICKETS[id]=updated;
-    else delete CLOSED_TICKETS[id];
-    // Echo the write locally so the UI reflects it IMMEDIATELY — the CDN copy
-    // of the master can lag ~60s, and waiting on it made every click feel dead.
-    TICKETS[id]=updated; LOCAL_ECHO[id]=updated; dropStoreIndex();
-    /* News is a real status move OR a change of who the ticket is on. Handing a
-       job from one tech to another keeps the status at "dispatched", so on the
-       status test alone that reassignment went out silently. */
-    const nowAssignee=(updated.assignedTechId||"")+"|"+(updated.assignedVendorId||"")+"|"+(updated.assignedCoachId||"")+"|"+(updated.assignedManagerStoreId||"");
+  // Keep the lazy closed-cache coherent (Closed tab must be instantly right),
+  // and echo locally: the CDN copy of the master can lag a minute.
+  const show=u=>{
+    if(u.status==="closed")CLOSED_TICKETS[id]=u; else delete CLOSED_TICKETS[id];
+    TICKETS[id]=u; LOCAL_ECHO[id]=u; delete _tkHay[id]; dropStoreIndex();
+  };
+  /* News is a real status move OR a change of who the ticket is on. Handing a
+     job from one tech to another keeps the status at "dispatched", so on the
+     status test alone that reassignment went out silently. */
+  const announce=w=>{
+    const nowAssignee=(w.assignedTechId||"")+"|"+(w.assignedVendorId||"")+"|"+(w.assignedCoachId||"")+"|"+(w.assignedManagerStoreId||"");
     const assigneeChanged=nowAssignee!==prevAssignee;
     const statusMoved=!!(patch&&patch.status&&patch.status!==prevStatus);
     if(statusMoved||assigneeChanged)
-      notifyTicket("status",id,updated,{prevStatus,assigneeChanged,assignee:assigneeLabelFor(updated)});
-    showLoader(false); render(); refreshInBackground(); return true
+      notifyTicket("status",id,w,{prevStatus,assigneeChanged,assignee:assigneeLabelFor(w)});
+  };
+  /* extra: other paths that must land in the SAME write as the ticket — the
+     inventory moves of a finish. One request, so a job is never marked
+     finished without its consumables coming off the counts, or the reverse. */
+  const hasExtra=!!(extra&&Object.keys(extra).length);
+  const save=async()=>{
+    const written=await writeTicketSafely(id,updated,patch,extra);
+    if(TICKETS[id]===updated||!LOCAL_ECHO[id]||LOCAL_ECHO[id]===updated)show(written);
+    announce(written);
+    if(opts.after)try{opts.after(written)}catch(e){console.warn(e)}
+    return written;
+  };
+  if(!opts.wait&&!hasExtra){
+    show(updated); afterDataChange([id]);
+    chainWrite(id,save).then(w=>{
+      if(w!==updated)afterDataChange([id]);   // others' changes came in with it
+      kickPoll();
+    }).catch(async e=>{
+      if(TICKETS[id]===updated){ delete LOCAL_ECHO[id];
+        if(t.status==="closed")CLOSED_TICKETS[id]=t; else delete CLOSED_TICKETS[id];
+        TICKETS[id]=t; delete _tkHay[id]; dropStoreIndex(); }
+      if(opts.failed)try{opts.failed(e)}catch(x){}
+      toast("Not saved — "+(e&&e.message||"no connection")+". The change was undone.","err");
+      afterDataChange([id]); liveUpdateOpenTicket([id],true);
+      const f=await fetchFreshTicket(id); if(f){ const tch=applyDelta({[id]:f}); if(tch.length)afterDataChange(tch); }
+    });
+    return true;
+  }
+  showLoader(true);
+  try{
+    await chainWrite(id,save);
+    showLoader(false); afterDataChange([id]); kickPoll(); return true
   }
   catch(e){showLoader(false);toast(e.message||"Update failed","err");return false}
 }
@@ -8488,7 +8798,7 @@ async function finalizeFinish(id){
     if(cons.lines.length)noteTxt+=" · used "+cons.lines.map(l=>`${l.qty} × ${l.name}`).join(", ");
   }
   const withStock=!!(cons&&Object.keys(cons.rel).length);
-  let okFin=await patchTicket(id,patch,{action:"clockout",toStatus:"finished",note:noteTxt},withStock?stockAbs(cons.rel):null);
+  let okFin=await patchTicket(id,patch,{action:"clockout",toStatus:"finished",note:noteTxt},withStock?stockAbs(cons.rel):null,{wait:true});
   let stockOk=withStock&&okFin;
   /* If the inventory part is what the database refused, the job must still
      get finished: a technician is never stuck on site over a count. The
@@ -8498,7 +8808,7 @@ async function finalizeFinish(id){
     okFin=stockOk=await patchTicket(id,patch,{action:"clockout",toStatus:"finished",note:noteTxt},stockAbs(cons.rel));
   }
   if(!okFin&&withStock&&TICKETS[id]&&TICKETS[id].status!=="finished"){
-    okFin=await patchTicket(id,{...patch,consumablesNotCounted:true},{action:"clockout",toStatus:"finished",note:noteTxt});
+    okFin=await patchTicket(id,{...patch,consumablesNotCounted:true},{action:"clockout",toStatus:"finished",note:noteTxt},null,{wait:true});
     if(okFin)setTimeout(()=>toast("Finished — but the inventory counts could not be updated. Overwatch has been flagged on the ticket.","err"),300);
   }
   if(okFin){
