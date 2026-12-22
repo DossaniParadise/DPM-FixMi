@@ -1763,7 +1763,7 @@ const FILESTACK_API_KEY = "Afe1LdETdKFIBOgrA4TgLz";
 const FILESTACK_SDK_URL = "https://static.filestackapi.com/filestack-js/3.x.x/filestack.min.js";
 const IMGBB_API_KEY = "b733862d15744e2bfaa4329d122f4ba0";
 const POLL_MS = 20000;
-const APP_VERSION = "9.88";
+const APP_VERSION = "9.89";
 let   SHOW_REF_TAGS = false; // default OFF — toggle with the # button in the top bar
 
 const ROLE_PASSWORDS = {
@@ -2789,7 +2789,7 @@ async function runReplySim(){
    what they choose beats their role in both directions: it can quieten someone
    whose role is noisy, or single one person out on a role that's switched off.
    Edits live in OV_DRAFT until Save, so flicking between people loses nothing. */
-let OV_DRAFT={}, OV_WHO="";
+let OV_DRAFT={}, OV_WHO="", OV_BACK=0;
 function ovPeople(){
   const g=[];
   const add=(label,rows)=>{if(rows.length)g.push({label,rows})};
@@ -2820,6 +2820,39 @@ function ovEffective(person,ev){
   const pri=(r.pri&&Array.isArray(r.pri[ev]))?r.pri[ev]:priOf(NOTIFY_PREFS,person.role,ev);
   const own=!!((r.roles&&typeof r.roles[ev]==="boolean")||(r.pri&&Array.isArray(r.pri[ev])));
   return {on,pri,own};
+}
+/* The camera rules as they stand on screen, saved or not. Falls back to the
+   saved ones if the form isn't there. */
+function camReadForm(){
+  if(!$("ntCamOwn"))return NOTIFY_PREFS.cameras;
+  const c={own:$("ntCamOwn").checked,always:$("ntCamAlways").checked,alsoTo:emails_($("ntCamTo").value),roles:{},pri:{}};
+  CAM_ROLES.forEach(r=>{
+    c.roles[r.key]={};c.pri[r.key]={};
+    NOTIFY_EVENTS.forEach(e=>{const v=ntRead("cam_"+r.key,e.key);c.roles[r.key][e.key]=v.on;c.pri[r.key][e.key]=v.pri});
+  });
+  return c;
+}
+/* One cell of either table. The database throws empty lists away, and a missing
+   list means "every priority" — so a tick with no priorities under it has to be
+   saved as unticked, or it would come back as everything. */
+function ntRead(row,ev){
+  const pri=[...document.querySelectorAll("#ntp_"+row+"_"+ev+" .pri-pill.on")].map(b=>b.dataset.p);
+  return {on:$("nt_"+row+"_"+ev).checked&&pri.length>0, pri:pri.length?pri:PRI_ALL.slice()};
+}
+function camToggle(){$("ntCamBox").classList.toggle("hidden",!$("ntCamOwn").checked)}
+/** What this person gets for camera tickets with no camera answer of their own.
+    Mirrors recipientsFor() in the notifier. */
+function ovCamBase(person,ev){
+  const c=camReadForm(), eff=ovEffective(person,ev);
+  if(!c.own)return {on:eff.on,pri:eff.pri};
+  const r=OV_DRAFT[person.email]||{};
+  const pri=priOf(c,person.role,ev).filter(x=>!(r.pri&&Array.isArray(r.pri[ev]))||r.pri[ev].includes(x));
+  return {on:!!(c.roles[person.role]||{})[ev]&&!(r.roles&&r.roles[ev]===false)&&pri.length>0,pri};
+}
+function ovCamEffective(person,ev){
+  const c=(OV_DRAFT[person.email]||{}).cam||{}, b=ovCamBase(person,ev);
+  const ownOn=!!(c.roles&&typeof c.roles[ev]==="boolean"), ownPri=!!(c.pri&&Array.isArray(c.pri[ev]));
+  return {on:ownOn?c.roles[ev]:b.on, pri:ownPri?c.pri[ev]:b.pri, own:ownOn||ownPri};
 }
 /* ---- reminder rules --------------------------------------------------------
    Edited as a list of cards and read back off the DOM at save time, the same
@@ -2950,8 +2983,15 @@ function ovOpen(){
 }
 function ovShow(on){
   const el=$("ovOverlay"); if(!el)return;
+  /* The panel is pinned to the top of the settings, so opening it from further
+     down would leave it off screen. Go up to it, and back again on Done. */
+  let sc=el.parentElement;
+  while(sc&&!/(auto|scroll)/.test(getComputedStyle(sc).overflowY))sc=sc.parentElement;
+  const was=!el.classList.contains("hidden");
   el.classList.toggle("hidden",!on);
   if(on)el.scrollTop=0;
+  if(sc&&on&&!was){OV_BACK=sc.scrollTop;sc.scrollTop=0}
+  else if(sc&&!on&&was)sc.scrollTop=OV_BACK;
 }
 function ovClose(){ovShow(false);OV_WHO="";const s=$("ovWho");if(s)s.value="";ovChipsPaint();}
 function ovChipsPaint(){const c=$("ovChips");if(c)c.innerHTML=ovSummaryLine();}
@@ -3008,6 +3048,18 @@ function ovRenderOverlay(){
         </tr>`}).join("")}</tbody>
     </table>
 
+    <div class="pp-sec">DTiQ camera tickets</div>
+    <table class="nt-table">
+      <thead><tr><th></th><th class="nt-c">Yes</th><th class="nt-c">At these priorities</th></tr></thead>
+      <tbody>${CAM_EVENTS.map(e=>{const eff=ovCamEffective(p,e.key);
+        return `<tr>
+          <td><div class="nt-who">${esc(e.label)}</div><div class="nt-note" id="ovcn_${e.key}">${eff.own?"their own setting":"following the camera rules"}</div></td>
+          <td class="nt-c"><input type="checkbox" id="ovc_on_${e.key}"${eff.on?" checked":""} onchange="ovSet('${e.key}')"></td>
+          <td class="nt-c"><div class="nt-pri${eff.on?"":" off"}" id="ovcp_${e.key}">${NOTIFY_PRIS.map(pp=>
+            `<button type="button" class="pri-pill p-${pp.key}${eff.pri.includes(pp.key)?" on":""}" data-p="${pp.key}" title="${pp.label}" onclick="this.classList.toggle('on');ovSet('${e.key}')">${pp.short}</button>`).join("")}</div></td>
+        </tr>`}).join("")}</tbody>
+    </table>
+
     <div class="pp-sec">Also subscribed to</div>
     <div class="pp-sub">${subs.map(x=>`<span class="pp-pill ${x.on?"yes":"no"}">${esc(x.text)}</span>`).join("")||`<span class="pp-pill no">Nothing else</span>`}</div>
     <label class="cat-chk" style="margin-top:10px"><input type="checkbox" id="ov_weekly"${weekly?" checked":""} onchange="ovSet()">
@@ -3025,14 +3077,17 @@ function ovRender(){
 }
 /** Read the panel back into the draft. Anything matching their role is dropped,
     so a person only carries an override for what genuinely differs. */
-function ovSet(){
+function ovSet(camEv){
   const p=OV_WHO?ovFind(OV_WHO):null; if(!p)return;
   const rec={roles:{},pri:{}};
+  const camWas=(OV_DRAFT[p.email]||{}).cam||{};
   NOTIFY_EVENTS.forEach(e=>{
-    const on=$("ov_on_"+e.key).checked;
+    const ticked=$("ov_on_"+e.key).checked;
     const box=$("ovp_"+e.key);
-    if(box)box.classList.toggle("off",!on);
-    const pri=box?[...box.querySelectorAll(".pri-pill.on")].map(b=>b.dataset.p):PRI_ALL.slice();
+    if(box)box.classList.toggle("off",!ticked);
+    let pri=box?[...box.querySelectorAll(".pri-pill.on")].map(b=>b.dataset.p):PRI_ALL.slice();
+    const on=ticked&&pri.length>0;                      // no priorities = off (see ntRead)
+    if(!pri.length)pri=priOf(NOTIFY_PREFS,p.role,e.key);
     if(on!==NOTIFY_PREFS.roles[p.role][e.key])rec.roles[e.key]=on;
     const rolePri=priOf(NOTIFY_PREFS,p.role,e.key);
     if(pri.slice().sort().join()!==rolePri.slice().sort().join())rec.pri[e.key]=pri;
@@ -3041,6 +3096,28 @@ function ovSet(){
   if(!Object.keys(rec.pri).length)delete rec.pri;
   if(!$("ov_weekly").checked)rec.weekly=false;
   if(Object.keys(rec).length)OV_DRAFT[p.email]=rec; else delete OV_DRAFT[p.email];
+  /* Camera rows. Only the row just touched is re-read; the others keep the
+     answer they had, so changing an ordinary setting never invents one here. */
+  const cam={roles:{...(camWas.roles||{})},pri:{...(camWas.pri||{})}};
+  if(camEv){
+    const ticked=$("ovc_on_"+camEv).checked, pri=[...$("ovcp_"+camEv).querySelectorAll(".pri-pill.on")].map(b=>b.dataset.p);
+    const on=ticked&&pri.length>0, b=ovCamBase(p,camEv);
+    delete cam.roles[camEv];delete cam.pri[camEv];
+    if(on!==b.on)cam.roles[camEv]=on;
+    if(on&&pri.slice().sort().join()!==b.pri.slice().sort().join())cam.pri[camEv]=pri;
+    $("ovcp_"+camEv).classList.toggle("off",!ticked);
+  }
+  if(!Object.keys(cam.roles).length)delete cam.roles;
+  if(!Object.keys(cam.pri).length)delete cam.pri;
+  if(Object.keys(cam).length)(OV_DRAFT[p.email]=OV_DRAFT[p.email]||rec).cam=cam;
+  CAM_EVENTS.forEach(e=>{
+    const eff=ovCamEffective(p,e.key);
+    $("ovcn_"+e.key).textContent=eff.own?"their own setting":"following the camera rules";
+    if(e.key===camEv)return;
+    $("ovc_on_"+e.key).checked=eff.on;
+    const box=$("ovcp_"+e.key);box.classList.toggle("off",!eff.on);
+    box.querySelectorAll(".pri-pill").forEach(b=>b.classList.toggle("on",eff.pri.includes(b.dataset.p)));
+  });
   // Relabel the rows in place rather than redrawing — redrawing mid-click
   // would throw away the button the mouse is still on.
   NOTIFY_EVENTS.forEach(e=>{
@@ -3417,6 +3494,9 @@ const NOTIFY_DEFAULTS={
   pri:{},
   /* One named person's own settings, beating their role's. Keyed by email. */
   people:{},
+  /* Tickets opened by themselves from DTiQ's 360iQ alerts. own:false follows
+     the main table; own:true follows this one instead. */
+  cameras:{own:false, roles:{}, pri:{}, alsoTo:[], always:true},
   weekly:{on:false, day:"monday", time:"04:00", kinds:["gm","dm","do","vp","ow","tech"]},
   /* The Sunday-night technician completion report: one email per technician,
      each to its own typed list. Keyed by technician id, never by an address —
@@ -3436,6 +3516,9 @@ const REMINDER_ROLES=[{key:"gm",label:"GM"},{key:"dm",label:"DM"},{key:"director
   {key:"tech",label:"Tech"},{key:"reporter",label:"Reporter"}];
 const NOTIFY_PRIS=[{key:"emergency",short:"E",label:"Emergency"},{key:"urgent",short:"U",label:"Urgent"},{key:"normal",short:"N",label:"Normal"}];
 const PRI_ALL=NOTIFY_PRIS.map(p=>p.key);
+/* Nobody "reports" a camera ticket — the alert does — so that row is left out. */
+const CAM_ROLES=NOTIFY_ROLES.filter(r=>r.key!=="reporter");
+const CAM_EVENTS=[{key:"created",label:"Camera offline"},{key:"status",label:"Back online"},{key:"comment",label:"Comment"}];
 const SUMMARY_KINDS=[
   {key:"gm",label:"General Managers",note:"their store's open tickets in full, each with a Yes / No button"},
   {key:"dm",label:"District Managers",note:"every store on their patch, ticket subject lines only"},
@@ -3488,6 +3571,14 @@ function loadNotifyPrefs(){
           NOTIFY_EVENTS.forEach(ev=>{if(typeof v.roles[ev.key]==="boolean")rec.roles[ev.key]=v.roles[ev.key]})}
         if(v.pri&&typeof v.pri==="object"){rec.pri={};
           NOTIFY_EVENTS.forEach(ev=>{if(Array.isArray(v.pri[ev.key]))rec.pri[ev.key]=v.pri[ev.key].filter(x=>PRI_ALL.includes(x))})}
+        if(v.cam&&typeof v.cam==="object"){
+          const cam={roles:{},pri:{}};
+          NOTIFY_EVENTS.forEach(ev=>{const on=(v.cam.roles||{})[ev.key],l=(v.cam.pri||{})[ev.key];
+            if(typeof on==="boolean")cam.roles[ev.key]=on;
+            if(Array.isArray(l))cam.pri[ev.key]=l.filter(x=>PRI_ALL.includes(x))});
+          ["roles","pri"].forEach(k=>{if(!Object.keys(cam[k]).length)delete cam[k]});
+          if(Object.keys(cam).length)rec.cam=cam;
+        }
         if(typeof v.weekly==="boolean")rec.weekly=v.weekly;
         if(Object.keys(rec).length)out.people[e]=rec;
       });
@@ -3528,6 +3619,16 @@ function loadNotifyPrefs(){
         // role's default rather than reading undefined as "off".
         NOTIFY_EVENTS.forEach(e=>{if(v[e.key]!==undefined)out.roles[r.key][e.key]=!!v[e.key]});
       });
+    if(st.cameras&&typeof st.cameras==="object"){
+      const c=st.cameras;
+      out.cameras={own:c.own===true,always:c.always!==false,roles:{},pri:{},alsoTo:Array.isArray(c.alsoTo)?c.alsoTo.filter(Boolean):[]};
+      CAM_ROLES.forEach(r=>{
+        const g=(c.roles||{})[r.key], q=(c.pri||{})[r.key]; if(!g)return;
+        out.cameras.roles[r.key]={};out.cameras.pri[r.key]={};
+        NOTIFY_EVENTS.forEach(e=>{out.cameras.roles[r.key][e.key]=g[e.key]===true;
+          if(q&&Array.isArray(q[e.key]))out.cameras.pri[r.key][e.key]=q[e.key].filter(x=>PRI_ALL.includes(x))});
+      });
+    }
     ["testTo","alwaysTo","vpTo","digestTo"].forEach(k=>{
       const v=st[k];
       if(v===undefined&&k==="vpTo")return;   // a record saved before this existed keeps the built-in default
@@ -13957,17 +14058,20 @@ On Thu, Sep 25, 2026 at 9:14 AM FixMi <maintenance@dossaniparadise.com> wrote:
 > A new ticket was opened.
 > Store: Burger King #13192
 > Please take a look.`;
-  const notifyRows=NOTIFY_ROLES.map(r=>`
-        <tr data-nrole="${r.key}">
+  const ntRows=(roles,pre,src)=>roles.map(r=>`
+        <tr data-nrole="${pre}${r.key}">
           <td><div class="nt-who">${esc(r.label)}</div><div class="nt-note">${esc(r.note)}</div></td>
           ${NOTIFY_EVENTS.map(e=>{
-            const on=np.roles[r.key][e.key], pr=priOf(np,r.key,e.key);
+            const on=!!(src.roles[r.key]||{})[e.key], pr=priOf(src,r.key,e.key);
             return `<td class="nt-c">
-              <input type="checkbox" id="nt_${r.key}_${e.key}"${on?" checked":""} onchange="ntCell('${r.key}','${e.key}')">
-              <div class="nt-pri${on?"":" off"}" id="ntp_${r.key}_${e.key}">${NOTIFY_PRIS.map(pp=>
+              <input type="checkbox" id="nt_${pre}${r.key}_${e.key}"${on?" checked":""} onchange="ntCell('${pre}${r.key}','${e.key}')">
+              <div class="nt-pri${on?"":" off"}" id="ntp_${pre}${r.key}_${e.key}">${NOTIFY_PRIS.map(pp=>
                 `<button type="button" class="pri-pill p-${pp.key}${pr.includes(pp.key)?" on":""}" data-p="${pp.key}" title="${pp.label}" onclick="ntPri(this)">${pp.short}</button>`).join("")}</div>
             </td>`}).join("")}
         </tr>`).join("");
+  const notifyRows=ntRows(NOTIFY_ROLES,"",np);
+  // Never set up yet → start from the main table, so switching it on changes nothing by itself.
+  const cams=np.cameras, camRows=ntRows(CAM_ROLES,"cam_",Object.keys(cams.roles).length?cams:np);
   /* The email settings are three short panes rather than one very long one.
      Every pane stays in the DOM, hidden — saveSettings() reads its fields
      document-wide, exactly as the outer tabs already work. */
@@ -13981,13 +14085,30 @@ On Thu, Sep 25, 2026 at 9:14 AM FixMi <maintenance@dossaniparadise.com> wrote:
         <tbody>${notifyRows}</tbody>
       </table>
       <p class="set-hint" style="margin-top:8px">The <b>E</b> / <b>U</b> / <b>N</b> buttons under each tick are Emergency, Urgent and Normal. Switch one off and that person stops getting that kind of email at that priority \u2014 so a Director can take emergencies only while the DM still sees everything. All three on is the default.</p>
+      <div class="section-label" style="margin-top:24px">DTiQ camera tickets<span class="ln"></span></div>
+      <p class="set-hint">Tickets FixMi opens by itself from DTiQ\u2019s camera alerts. Camera tickets that people type in follow the table above.</p>
+      <label class="cat-chk"><input type="checkbox" id="ntCamOwn"${cams.own?" checked":""} onchange="camToggle()">
+        <span><b>Use separate rules for camera tickets</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Unticked, they follow the table above.</span></span></label>
+      <div id="ntCamBox"${cams.own?"":' class="hidden"'}>
+        <table class="nt-table">
+          <thead><tr><th>Who</th>${CAM_EVENTS.map(e=>`<th class="nt-c">${esc(e.label)}</th>`).join("")}</tr></thead>
+          <tbody>${camRows}</tbody>
+        </table>
+        <p class="set-hint" style="margin-top:8px"><b>E</b> is a whole store down. <b>N</b> is a single camera. <b>U</b> only applies if someone raises the ticket to Urgent. \u201cBack online\u201d also covers any other status change.</p>
+        <div class="field" style="margin-top:14px"><label class="label">Also send camera emails to (optional)</label>
+          <input class="input" id="ntCamTo" value="${escA((cams.alsoTo||[]).join(", "))}" placeholder="itsupport@dossaniparadise.com" autocapitalize="off" spellcheck="false">
+          <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">Separate several with commas. They get every camera email and nothing else. Ignored in test mode.</div>
+        </div>
+        <label class="cat-chk"><input type="checkbox" id="ntCamAlways"${cams.always?" checked":""}>
+          <span><b>Include the \u201cAlways copy\u201d people</b><br><span style="font-weight:400;color:var(--ink-dim);font-size:12px">Untick to leave that list out of camera emails.</span></span></label>
+      </div>
       <div class="section-label" style="margin-top:24px">One person<span class="ln"></span></div>
       <p class="set-hint">Open anybody to see exactly what they are subscribed to, and change it for them alone. A person\u2019s own setting beats their role in both directions.</p>
       ${ovSelect()}
       <div id="ovChips"></div>
       <div class="field" style="margin-top:14px"><label class="label">Always copy (optional)</label>
         <input class="input" id="ntAlwaysTo" value="${escA((np.alwaysTo||[]).join(", "))}" placeholder="itsupport@dossaniparadise.com" autocapitalize="off" spellcheck="false">
-        <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">These people get every notification on top of the table above. Ignored in test mode.</div>
+        <div class="uz-h mono" style="margin-top:5px;color:var(--ink-dim)">These people get every notification on top of the tables above. Ignored in test mode.</div>
       </div>`;
   const mailSched=`
       <div class="section-label" style="margin-top:24px">Weekly summaries<span class="ln"></span></div>
@@ -14236,11 +14357,11 @@ async function saveSettings(){
       NOTIFY_ROLES.forEach(r=>{
         prefs.roles[r.key]={};prefs.pri[r.key]={};
         NOTIFY_EVENTS.forEach(e=>{
-          prefs.roles[r.key][e.key]=$("nt_"+r.key+"_"+e.key).checked;
-          const box=$("ntp_"+r.key+"_"+e.key);
-          prefs.pri[r.key][e.key]=box?[...box.querySelectorAll(".pri-pill.on")].map(b=>b.dataset.p):PRI_ALL.slice();
+          const v=ntRead(r.key,e.key);
+          prefs.roles[r.key][e.key]=v.on;prefs.pri[r.key][e.key]=v.pri;
         });
       });
+      prefs.cameras=camReadForm();
       /* A list, not a map keyed by email. The database behind the alignment
          API refuses keys containing a dot, so "dana@dossaniparadise.com" as a
          key made the whole save fail with a 500. The address lives inside the
